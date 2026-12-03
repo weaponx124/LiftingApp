@@ -1,0 +1,31 @@
+# Bar Log
+
+A small phone-first web app for running percentage-based powerlifting programs.
+
+- Enter your 1RM and it works out every weight in the program, rounded to your plates.
+- Tap each set to check it off. The next session sits at the top, with the plates to load per side.
+- Comes with the Russian Squat Routine built in. You can add any other program in a short text format (Programs tab).
+- Change a 1RM part way through and every weight recalculates. Your checkmarks stay.
+- When you finish a cycle it suggests new maxes from your heaviest completed sets (for example the 105% single in the Russian routine).
+- Works offline and can be added to your home screen. Data is stored on the device. Use the Backup tab to copy it out.
+
+## Program format
+
+```
+Week 1
+Day 1 - Heavy
+Squat: 5x5 @80%
+Bench: 1x5 @75%, 1x3 @85%, 1x1+ @90%
+Pause Squat [Squat]: 3x3 @65% 2 sec pause
+Rows: 4x10 @135
+```
+
+- `5x5` is sets x reps. `1+` means as many reps as possible.
+- `@80%` is a percent of that lift's 1RM. `@135` with no `%` is a fixed weight.
+- `[Squat]` makes a variation use the Squat 1RM.
+- Commas separate set groups for one lift. Anything after the weight is a note.
+- Lines starting with `#` before the first week are the program's description.
+
+## Running it
+
+It's a static site: `index.html`, `manifest.webmanifest`, `sw.js`, `icon.svg`. Host it anywhere (GitHub Pages, Netlify, etc.), open it on your phone, and use "Add to Home Screen".

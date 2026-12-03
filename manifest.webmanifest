@@ -1,0 +1,11 @@
+{
+  "name": "Bar Log",
+  "short_name": "Bar Log",
+  "description": "Percentage-based powerlifting program tracker",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#d7262f",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
