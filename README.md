@@ -7,6 +7,7 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - Comes with the Russian Squat Routine built in. You can add any other program in a short text format (Programs tab).
 - Change a 1RM part way through and every weight recalculates. Your checkmarks stay.
 - When you finish a cycle it suggests new maxes from your heaviest completed sets (for example the 105% single in the Russian routine).
+- History tab: a chart of each lift's max over time, every cycle you've run, and a dated log of finished sessions.
 - Works offline and can be added to your home screen. Data is stored on the device. Use the Backup tab to copy it out.
 
 ## Program format
@@ -25,6 +26,10 @@ Rows: 4x10 @135
 - `[Squat]` makes a variation use the Squat 1RM.
 - Commas separate set groups for one lift. Anything after the weight is a note.
 - Lines starting with `#` before the first week are the program's description.
+
+## Updating the live app
+
+The live site at https://weaponx124.github.io/LiftingApp/ is served from the `main` branch. Merge or push changes to `main` and phones pick them up on the second launch after the update.
 
 ## Running it
 

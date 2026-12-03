@@ -73,6 +73,13 @@ details.wk>summary span{font:500 14px Inter,sans-serif;color:var(--mute)}
 pre.help{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
 .prog{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .empty{text-align:center;padding:28px 10px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.stats div{background:var(--panel);border-radius:12px;padding:12px}.stats .num{font-size:30px;display:block}.stats span{font-size:13px;color:var(--mute)}
+.fig{position:relative;height:190px;margin:6px 0 2px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+.fig svg text{font:12px Inter,sans-serif;fill:var(--mute)}.fig svg text.v{font:600 13px Inter,sans-serif;fill:var(--ink)}
+.tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.35;white-space:nowrap;transform:translateX(-50%);display:none;z-index:2}.tip b{font-size:15px}
+.gain{font-size:14px;color:var(--ok);font-weight:600}
+.log{list-style:none;margin:0;padding:0}.log li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.log li:first-child{border-top:0}.log .d{white-space:nowrap;color:var(--mute);font-size:14px}
+table.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th,.tbl td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}.tbl td.n{text-align:right;white-space:nowrap}
 @media (prefers-reduced-motion:no-preference){.dot{transition:background .15s,transform .15s}.dot:active{transform:scale(.9)}}
 </style>
 </head>
@@ -80,7 +87,7 @@ pre.help{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;backgro
 <header><div class="brand">Bar<b>Log</b></div><div class="sync" id="sync">Saved on this device</div></header>
 <main id="app"><p class="mute">Loading…</p></main>
 <nav id="tabs">
-<button data-tab="train">Training</button><button data-tab="programs">Programs</button><button data-tab="backup">Backup</button>
+<button data-tab="train">Training</button><button data-tab="programs">Programs</button><button data-tab="history">History</button><button data-tab="backup">Backup</button>
 </nav>
 <script>
 {
@@ -224,6 +231,9 @@ function weightOf(c,it,g){
 }
 const dayKeys=(c,w,d)=>{const k=[];c.plan.weeks[w].days[d].items.forEach((it,i)=>it.groups.forEach((g,j)=>{for(let s=0;s<g.sets;s++)k.push(`${w}-${d}-${i}-${j}-${s}`)}));return k};
 const dayDone=(c,w,d)=>{const k=dayKeys(c,w,d);return k.length>0&&k.every(x=>c.done[x])};
+const dayDate=(c,w,d)=>{let m=0;for(const k of dayKeys(c,w,d)){const v=c.done[k];if(v>1&&v>m)m=v}return m||null};
+const parseDay=s=>{const[y,m,d]=String(s).split('-').map(Number);return y?new Date(y,m-1,d).getTime():Date.now()};
+const fdate=(t,yr)=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',...(yr?{year:'numeric'}:{})});
 const dayStarted=(c,w,d)=>dayKeys(c,w,d).some(x=>c.done[x]);
 function allDays(c){const a=[];c.plan.weeks.forEach((wk,w)=>wk.days.forEach((_,d)=>a.push([w,d])));return a}
 function nextDay(c){return allDays(c).find(([w,d])=>!dayDone(c,w,d))}
@@ -251,7 +261,7 @@ function platesHTML(c,w){
 }
 
 /* ---------- views ---------- */
-let tab=['train','programs','backup'].includes(location.hash.slice(1))?location.hash.slice(1):'train';
+let tab=['train','programs','history','backup'].includes(location.hash.slice(1))?location.hash.slice(1):'train';
 let mode=null;        // 'start' | 'edit'
 let draft=null;       // start form or program editor
 let armed=null,armTimer=0;
@@ -274,7 +284,7 @@ function trainView(){
   if(!c)return`<div class="empty"><h1>Start a program</h1><p class="mute">Pick a program, enter your 1RM, and Bar Log works out every weight. Check off sets as you go.</p><button class="btn pri" data-act="new-cycle">Start a program</button></div>`;
   const days=allDays(c),doneN=days.filter(([w,d])=>dayDone(c,w,d)).length,nx=nextDay(c);
   let h='';
-  if(S.cycles.length>1)h+=`<label for="cycsel">Current program</label><select id="cycsel">${S.cycles.map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(x.name)} · started ${esc(x.started)}</option>`).join('')}</select>`;
+  if(S.cycles.length>1)h+=`<label for="cycsel">Current program</label><select id="cycsel">${S.cycles.map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(x.name)} · started ${esc(x.started)}${nextDay(x)?'':' · finished'}</option>`).join('')}</select>`;
   h+=`<h1 style="margin-top:12px">${esc(c.name)}</h1><div class="meter"><i style="width:${days.length?doneN/days.length*100:0}%"></i></div><div class="small mute">${doneN} of ${days.length} sessions done · started ${esc(c.started)}</div>`;
   h+=`<div class="chips" style="margin-top:10px">${Object.keys(c.maxes).map(k=>`<span class="chip">${esc(k)} 1RM <b>${fmt(+c.maxes[k]||0)}</b> ${c.unit}</span>`).join('')}</div>`;
   if(nx){const[w,d]=nx;const wk=c.plan.weeks[w];
@@ -297,11 +307,12 @@ function trainView(){
 <button class="btn pri" data-act="new-cycle" style="width:100%;margin-top:8px">Start another program</button>`;
   return h;
 }
-function suggestMax(c){
-  const best={};
+function suggestMax(c,withDates){
+  const best={},when={};
   c.plan.weeks.forEach((wk,w)=>wk.days.forEach((dy,d)=>dy.items.forEach((it,i)=>it.groups.forEach((g,j)=>{
     if(g.pct==null||g.pct<100)return;if(!c.done[`${w}-${d}-${i}-${j}-0`])return;
-    const k=it.ref||it.name,wt=weightOf(c,it,g);if(wt&&(!best[k]||wt>best[k]))best[k]=wt}))));
+    const k=it.ref||it.name,wt=weightOf(c,it,g);if(wt&&(!best[k]||wt>best[k])){best[k]=wt;when[k]=dayDate(c,w,d)}}))));
+  if(withDates)return Object.keys(best).map(k=>({lift:k,value:best[k],t:when[k]}));
   return best;
 }
 function newDraft(progId,maxes){
@@ -356,10 +367,76 @@ function backupView(){
 <label for="impf">…or choose a backup file</label><input id="impf" type="file" accept=".json,application/json">
 <div class="row" style="margin-top:12px"><button class="btn" data-act="import">${armed==='imp'?'Tap again: this replaces everything':'Restore backup'}</button></div><p class="err" id="ierr"></p>`;
 }
+/* ---------- history ---------- */
+let CH=[];
+function maxSeries(){
+  const by={};const add=(lift,t,value,label)=>{(by[lift]=by[lift]||[]).push({t,value,label})};
+  [...S.cycles].sort((a,b)=>parseDay(a.started)-parseDay(b.started)).forEach(c=>{
+    Object.entries(c.maxes).forEach(([k,v])=>{if(+v>0)add(k,parseDay(c.started),+v,'1RM used for '+c.name)});
+    suggestMax(c,true).forEach(r=>{if(r.value>(+c.maxes[r.lift]||0))add(r.lift,r.t||parseDay(c.started),r.value,'Hit in '+c.name)});
+  });
+  return Object.entries(by).map(([lift,pts])=>({lift,unit:(S.cycles.find(c=>lift in c.maxes)||{}).unit||'lb',pts:pts.sort((a,b)=>a.t-b.t)}));
+}
+function sessionLog(){
+  const out=[];let n=0;
+  S.cycles.forEach(c=>allDays(c).forEach(([w,d])=>{n++;if(!dayDone(c,w,d))return;const dy=c.plan.weeks[w].days[d];
+    let top=null;dy.items.forEach(it=>it.groups.forEach(g=>{const wt=weightOf(c,it,g);if(wt!=null&&(!top||wt>top.wt))top={wt,txt:`${it.name} ${g.sets}×${g.reps}${g.amrap?'+':''} @ ${fmt(wt)} ${c.unit}`}}));
+    out.push({n,t:dayDate(c,w,d),c,label:`${c.plan.weeks[w].label} · ${dy.label}`,top})}));
+  return out.sort((a,b)=>(b.t||0)-(a.t||0)||b.n-a.n);
+}
+function historyView(){
+  const series=maxSeries(),log=sessionLog(),finished=S.cycles.filter(c=>!nextDay(c)).length;
+  CH=series.filter(s=>s.pts.length>1);
+  if(!S.cycles.length)return`<h1>History</h1><div class="empty"><p class="mute">Nothing logged yet. Start a program and check off a session, and it shows up here.</p><button class="btn pri" data-act="new-cycle">Start a program</button></div>`;
+  let h=`<h1>History</h1><div class="stats"><div><b class="num">${log.length}</b><span>sessions done</span></div><div><b class="num">${finished}</b><span>cycles finished</span></div><div><b class="num">${S.cycles.length}</b><span>cycles started</span></div></div>`;
+  h+=`<h2 style="margin-top:20px">Max progress</h2>`;
+  series.forEach(s=>{const i=CH.indexOf(s),f=s.pts[0],l=s.pts[s.pts.length-1],g=l.value-f.value;
+    h+=`<div class="card"><div class="dh"><h3>${esc(s.lift)}</h3><span class="w" style="font-size:26px">${fmt(l.value)}<small>${s.unit}</small></span></div>
+${g>0?`<div class="gain">+${fmt(g)} ${s.unit} since ${fdate(f.t,true)}</div>`:''}
+${i>=0?`<div class="fig" data-ch="${i}"><svg tabindex="0" role="img" aria-label="${esc(s.lift)} 1RM over time, from ${fmt(f.value)} to ${fmt(l.value)} ${s.unit}"></svg><div class="tip"></div></div>
+<details><summary class="small mute">Show as table</summary><table class="tbl"><tr><th>Date</th><th>What</th><th class="n">1RM</th></tr>${s.pts.map(p=>`<tr><td>${fdate(p.t,true)}</td><td>${esc(p.label)}</td><td class="n">${fmt(p.value)} ${s.unit}</td></tr>`).join('')}</table></details>`
+:`<p class="small mute">One data point so far. Finish a cycle or start another one and the chart appears.</p>`}</div>`});
+  h+=`<h2 style="margin-top:24px">Cycles</h2>`;
+  S.cycles.forEach(c=>{const days=allDays(c),dn=days.filter(([w,d])=>dayDone(c,w,d)).length,fin=!nextDay(c);
+    const last=Math.max(0,...days.map(([w,d])=>dayDate(c,w,d)||0)),hit=suggestMax(c);
+    h+=`<div class="card prog"><div><h3>${esc(c.name)}</h3><div class="small mute">${fdate(parseDay(c.started),true)} → ${fin?(last?fdate(last,true):'finished'):'in progress'} · ${dn}/${days.length} sessions</div>
+<div class="small" style="margin-top:4px">${Object.entries(c.maxes).map(([k,v])=>`${esc(k)} ${fmt(+v)}${hit[k]&&hit[k]>v?` → <b>${fmt(hit[k])}</b>`:''} ${c.unit}`).join(' · ')}</div></div>
+<button class="btn sm" data-act="open-cycle" data-id="${esc(c.id)}">Open</button></div>`});
+  h+=`<h2 style="margin-top:24px">Recent sessions</h2>`;
+  h+=log.length?`<ul class="log card">${log.slice(0,40).map(r=>`<li><div><b>${esc(r.label)}</b><div class="small mute">${esc(r.c.name)}${r.top?' · '+esc(r.top.txt):''}</div></div><span class="d">${r.t?fdate(r.t):'—'}</span></li>`).join('')}</ul>`:`<p class="mute">No sessions checked off yet.</p>`;
+  return h;
+}
+function drawFig(f){
+  const s=CH[+f.dataset.ch];if(!s)return;const svg=f.querySelector('svg'),W=f.clientWidth,H=f.clientHeight;if(!W)return;
+  const L=46,R=18,T=26,B=24,ts=s.pts.map(p=>p.t),vs=s.pts.map(p=>p.value);
+  let t0=Math.min(...ts),t1=Math.max(...ts);if(t1===t0){t0-=864e5;t1+=864e5}
+  let v0=Math.min(...vs),v1=Math.max(...vs),pad=(v1-v0)*.25||v1*.05;v0=Math.max(0,v0-pad);v1+=pad;
+  const X=t=>L+(t-t0)/(t1-t0)*(W-L-R),Y=v=>T+(1-(v-v0)/(v1-v0))*(H-T-B);
+  let g='';for(let i=0;i<3;i++){const v=v0+(v1-v0)*i/2;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end">${Math.round(v)}</text>`}
+  g+=`<text x="${L}" y="${H-6}">${fdate(ts[0])}</text><text x="${W-R}" y="${H-6}" text-anchor="end">${fdate(ts[ts.length-1])}</text>`;
+  const d=s.pts.map((p,i)=>(i?'L':'M')+X(p.t).toFixed(1)+' '+Y(p.value).toFixed(1)).join('');
+  g+=`<path d="${d}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-linejoin="round"/>`;
+  g+=s.pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.value)}" r="4.5" fill="var(--blue)" stroke="var(--panel)" stroke-width="2"/>`).join('');
+  const lp=s.pts[s.pts.length-1];g+=`<text class="v" x="${Math.min(X(lp.t),W-R)}" y="${Y(lp.value)-10}" text-anchor="end">${fmt(lp.value)}</text>`;
+  g+=`<line class="hair" x1="0" x2="0" y1="${T-8}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  svg.innerHTML=g;
+  const tip=f.querySelector('.tip'),hair=svg.querySelector('.hair');
+  const show=i=>{const p=s.pts[i],x=X(p.t);hair.setAttribute('x1',x);hair.setAttribute('x2',x);hair.setAttribute('visibility','visible');
+    tip.innerHTML=`<b>${fmt(p.value)} ${s.unit}</b><br>${fdate(p.t,true)} · ${esc(p.label)}`;tip.style.display='block';
+    const tw=tip.offsetWidth,th=tip.offsetHeight,y=Y(p.value);tip.style.left=Math.max(tw/2,Math.min(W-tw/2,x))+'px';tip.style.top=(y<H/2?Math.min(H-th,y+14):Math.max(0,y-th-14))+'px';f.dataset.sel=i};
+  const hide=()=>{tip.style.display='none';hair.setAttribute('visibility','hidden')};
+  const near=e=>{const r=svg.getBoundingClientRect(),x=e.clientX-r.left;let b=0;s.pts.forEach((p,i)=>{if(Math.abs(X(p.t)-x)<Math.abs(X(s.pts[b].t)-x))b=i});return b};
+  svg.onpointermove=svg.onpointerdown=e=>show(near(e));svg.onpointerleave=hide;svg.onblur=hide;
+  svg.onfocus=()=>show(s.pts.length-1);
+  svg.onkeydown=e=>{const i=+(f.dataset.sel??s.pts.length-1);if(e.key==='ArrowLeft'){show(Math.max(0,i-1));e.preventDefault()}if(e.key==='ArrowRight'){show(Math.min(s.pts.length-1,i+1));e.preventDefault()}};
+}
+const figRO=new ResizeObserver(es=>es.forEach(e=>drawFig(e.target)));
+
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab));
   if(tab==='train'&&!S.cycles.length&&mode!=='start'){mode='start';newDraft()}
-  $('#app').innerHTML=tab==='programs'?programsView():tab==='backup'?backupView():trainView();
+  figRO.disconnect();$('#app').innerHTML=tab==='programs'?programsView():tab==='backup'?backupView():tab==='history'?historyView():trainView();
+  document.querySelectorAll('.fig').forEach(f=>figRO.observe(f));
 }
 
 /* ---------- events ---------- */
@@ -367,8 +444,9 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-tab],[data-act]');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;mode=null;armed=null;history.replaceState(null,'','#'+tab);render();scrollTo(0,0);return}
   const a=t.dataset.act,c=cyc();
-  if(a==='set'){c.done[t.dataset.k]?delete c.done[t.dataset.k]:c.done[t.dataset.k]=1;save();render()}
-  else if(a==='day'){const w=+t.dataset.w,d=+t.dataset.d,k=dayKeys(c,w,d),all=dayDone(c,w,d);k.forEach(x=>all?delete c.done[x]:c.done[x]=1);save();render()}
+  if(a==='set'){c.done[t.dataset.k]?delete c.done[t.dataset.k]:c.done[t.dataset.k]=Date.now();save();render()}
+  else if(a==='day'){const w=+t.dataset.w,d=+t.dataset.d,k=dayKeys(c,w,d),all=dayDone(c,w,d);const now=Date.now();k.forEach(x=>all?delete c.done[x]:c.done[x]=c.done[x]||now);save();render()}
+  else if(a==='open-cycle'){S.active=t.dataset.id;save();tab='train';mode=null;history.replaceState(null,'','#train');render();scrollTo(0,0)}
   else if(a==='new-cycle'){tab='train';mode='start';newDraft();render();scrollTo(0,0)}
   else if(a==='use-prog'){tab='train';mode='start';newDraft(t.dataset.id);render();scrollTo(0,0)}
   else if(a==='cancel'){mode=null;draft=null;render()}
@@ -417,7 +495,7 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.dataset.p&&draft){draft[t.dataset.p]=t.value;clearTimeout(pvT);pvT=setTimeout(()=>{const p=$('#pprev');if(p)p.innerHTML=previewHTML()},250)}
 });
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['train','programs','backup'].includes(h)&&h!==tab){tab=h;mode=null;render()}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['train','programs','history','backup'].includes(h)&&h!==tab){tab=h;mode=null;render()}});
 
 render();
 connect();
