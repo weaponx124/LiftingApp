@@ -146,9 +146,179 @@ const smolovJr=lift=>`# Smolov Jr: 3 weeks, 4 sessions a week. Percentages are o
 # Week 2 adds 10 lb and week 3 adds 20 lb on top of the percentages (converted if you train in kg).
 # Starting from a slightly conservative max is common. Rest a few days, then test your new max.
 `+[0,10,20].map((add,w)=>`Week ${w+1}\n`+[[6,6,70],[7,5,75],[8,4,80],[10,3,85]].map(([s,r,p],d)=>`Day ${d+1}\n${lift}: ${s}x${r} @${p}%${add?'+'+add+'lb':''}`).join('\n')).join('\n');
+const COAN_PHILLIPI=`# Coan-Phillipi Deadlift Routine: 10 weeks, one deadlift session a week.
+# Pick a goal max a realistic 5-10% above your current max. Deadlift and speed deadlift percentages are of the GOAL max; power shrugs are of your CURRENT max.
+# The week 10 single is your goal max. Week 11 is meet day or a max attempt.
+# Rest 90-120 sec between sets of all assistance exercises. Weeks 1-4 assistance is 3 circuits of 8 reps.
+Week 1
+Day 1
+Deadlift [Deadlift goal]: 1x2 @75%
+Speed deadlift [Deadlift goal]: 8x3 @60% 90 sec rest between sets
+Stiff-leg deadlift: 3x8 circuit: rest 90 sec between exercises and 2-3 min between circuits
+Bent over row: 3x8 circuit
+Underhand (reverse) grip lat pulldown: 3x8 circuit
+Arched back good morning: 3x8 circuit
+Week 2
+Day 1
+Deadlift [Deadlift goal]: 1x2 @80%
+Speed deadlift [Deadlift goal]: 8x3 @65% 90 sec rest between sets
+Stiff-leg deadlift: 3x8 circuit: rest 90 sec between exercises and 2-3 min between circuits
+Bent over row: 3x8 circuit
+Underhand (reverse) grip lat pulldown: 3x8 circuit
+Arched back good morning: 3x8 circuit
+Week 3
+Day 1
+Deadlift [Deadlift goal]: 1x2 @85%
+Speed deadlift [Deadlift goal]: 6x3 @70% 90-120 sec rest between sets
+Stiff-leg deadlift: 3x8 circuit: rest 90 sec between exercises and 2-3 min between circuits
+Bent over row: 3x8 circuit
+Underhand (reverse) grip lat pulldown: 3x8 circuit
+Arched back good morning: 3x8 circuit
+Week 4
+Day 1
+Deadlift [Deadlift goal]: 1x2 @90%
+Speed deadlift [Deadlift goal]: 5x3 @75% 90-120 sec rest between sets
+Stiff-leg deadlift: 3x8 circuit: rest 90 sec between exercises and 2-3 min between circuits
+Bent over row: 3x8 circuit
+Underhand (reverse) grip lat pulldown: 3x8 circuit
+Arched back good morning: 3x8 circuit
+Week 5
+Day 1
+Deadlift [Deadlift goal]: 3x3 @80%
+Speed deadlift [Deadlift goal]: 3x3 @65% 120 sec rest between sets
+Power shrugs [Deadlift]: 3x5 @60%
+Stiff-leg deadlift: 3x5
+Bent over row: 3x5
+Underhand (reverse) grip lat pulldown: 3x5
+Arched back good morning: 3x5
+Week 6
+Day 1
+Deadlift [Deadlift goal]: 1x2 @85%
+Speed deadlift [Deadlift goal]: 3x3 @70% 120 sec rest between sets
+Power shrugs [Deadlift]: 3x5 @65%
+Stiff-leg deadlift: 3x5
+Bent over row: 3x5
+Underhand (reverse) grip lat pulldown: 3x5
+Arched back good morning: 3x5
+Week 7
+Day 1
+Deadlift [Deadlift goal]: 1x2 @90%
+Speed deadlift [Deadlift goal]: 3x3 @75% 120 sec rest between sets
+Power shrugs [Deadlift]: 2x5 @70%
+Stiff-leg deadlift: 2x5
+Bent over row: 2x5
+Underhand (reverse) grip lat pulldown: 2x5
+Arched back good morning: 2x5
+Week 8
+Day 1
+Deadlift [Deadlift goal]: 1x2 @95%
+Speed deadlift [Deadlift goal]: 3x3 @70% 120 sec rest between sets
+Power shrugs [Deadlift]: 2x5 @75%
+Stiff-leg deadlift: 2x5
+Bent over row: 2x5
+Underhand (reverse) grip lat pulldown: 2x5
+Arched back good morning: 2x5
+Week 9
+Day 1
+Deadlift [Deadlift goal]: 1x1 @97.5%
+Speed deadlift [Deadlift goal]: 2x3 @70% rest as needed between sets
+Power shrugs [Deadlift]: 2x5 @75%
+Stiff-leg deadlift: 2x5
+Week 10
+Day 1
+Deadlift [Deadlift goal]: 1x1 @100% goal max
+Speed deadlift [Deadlift goal]: 2x3 @60% rest as needed between sets`;
+const SHEIKO37=`# Sheiko #37: 4 weeks, 3 sessions a week. A follow-up to Sheiko #29 with slightly more volume and intensity.
+# Percentages are of your squat, bench or deadlift 1RM. 5x3 means 5 sets of 3 reps.
+# Variations use the main lift's max. Adjust the assistance work and variations to your own weaknesses.
+Week 1
+Day 1
+Bench: 1x5 @50%, 2x4 @60%, 2x3 @70%, 5x3 @75%
+Squat: 1x5 @50%, 2x5 @60%, 5x5 @70%
+Bench Press Assistance: 5x10
+Bench: 1x6 @50%, 2x6 @60%, 4x6 @65%
+Lower Back: 5x5
+Day 2
+Deadlift: 1x5 @50%, 2x5 @60%, 2x4 @70%, 4x3 @75%
+Bench Press Assistance: 6x4
+Triceps: 5x5
+Deadlift from boxes [Deadlift]: 1x5 @50%, 2x5 @60%, 2x4 @70%, 4x3 @80%
+Squat Assistance: 5x5
+Abs: 3x10
+Day 3
+Bench: 1x7 @50%, 1x6 @55%, 1x5 @60%, 1x4 @65%, 2x3 @70%, 2x2 @75%, 2x3 @70%, 1x4 @65%, 1x6 @60%, 1x8 @55%, 1x10 @50%
+Bench Press Assistance: 5x10
+Squat: 1x5 @50%, 2x4 @60%, 2x3 @70%, 5x3 @75%
+Triceps: 5x10
+Lower Back: 5x5
+Week 2
+Day 1
+Squat: 1x5 @50%, 2x4 @60%, 2x3 @70%, 5x2 @80%
+Bench: 1x5 @50%, 1x4 @60%, 2x3 @70%, 6x2 @80%
+Bench Press Assistance: 5x10
+Triceps: 5x10
+Squat: 1x3 @55%, 1x3 @65%, 4x3 @75%
+Lower Back: 5x5
+Day 2
+Deadlift to knees [Deadlift]: 1x4 @50%, 2x4 @60%, 4x4 @70%
+Bench: 1x5 @50%, 2x5 @60%, 5x4 @70%
+Bench Press Assistance: 5x10
+Deadlift: 1x4 @50%, 1x4 @60%, 2x3 @70%, 5x3 @75%
+Squat Assistance: 5x5
+Day 3
+Squat: 1x4 @50%, 1x4 @60%, 2x3 @70%, 6x3 @75%
+Bench: 1x6 @50%, 1x5 @60%, 2x4 @70%, 2x3 @75%, 2x2 @80%, 1x4 @75%, 1x5 @70%, 1x6 @60%, 1x7 @50%
+Bench Press Assistance: 5x10
+Triceps: 5x5
+Squat: 1x3 @55%, 1x3 @65%, 4x2 @75%
+Lower Back: 5x6
+Week 3
+Day 1
+Squat: 1x5 @50%, 2x4 @60%, 2x3 @70%, 5x3 @80%
+Bench: 1x5 @50%, 1x4 @60%, 2x3 @70%, 5x3 @80%
+Bench Press Assistance: 5x10
+Triceps: 5x10
+Squat: 1x5 @50%, 1x5 @60%, 5x5 @70%
+Abs: 3x10
+Day 2
+Deadlift to knees [Deadlift]: 1x4 @50%, 1x4 @60%, 2x4 @70%, 4x4 @75%
+Bench: 1x6 @50%, 1x5 @60%, 2x4 @70%, 2x3 @75%, 2x2 @80%, 2x3 @75%, 1x4 @70%, 1x5 @65%, 1x6 @60%, 1x7 @55%, 1x8 @50%
+Bench Press Assistance: 5x10
+Deadlift from boxes [Deadlift]: 1x5 @60%, 2x5 @70%, 4x4 @80%
+Squat Assistance: 5x5
+Abs: 3x10
+Day 3
+Bench: 1x5 @50%, 1x4 @60%, 2x3 @70%, 5x2 @80%
+Squat: 1x5 @50%, 1x5 @60%, 2x5 @70%, 5x4 @75%
+Bench: 1x6 @50%, 2x6 @60%, 4x6 @65%
+Bench Press Assistance: 5x10
+Lower Back: 5x5
+Week 4
+Day 1
+Squat: 1x5 @50%, 1x4 @60%, 2x3 @70%, 2x3 @80%, 3x2 @85%
+Bench: 1x5 @50%, 1x4 @60%, 2x3 @70%, 5x3 @80%
+Bench Press Assistance: 5x10
+Triceps: 5x8
+Squat: 1x5 @50%, 1x4 @60%, 2x3 @70%, 4x2 @80%
+Lower Back: 5x5
+Day 2
+Bench: 1x5 @50%, 1x4 @60%, 2x3 @70%, 2x3 @80%, 3x2 @85%
+Deadlift: 1x4 @50%, 1x4 @60%, 2x3 @70%, 2x3 @80%, 3x2 @85%
+Bench: 1x5 @55%, 1x5 @65%, 4x4 @75%
+Bench Press Assistance: 5x10
+Squat Assistance: 5x5
+Day 3
+Squat: 1x5 @50%, 1x4 @60%, 2x3 @70%, 6x3 @80%
+Bench: 1x5 @50%, 1x5 @60%, 5x5 @70%
+Bench Press Assistance: 5x10
+Triceps: 5x8
+Lower Back: 5x5
+Abs: 3x10`;
 const BUILTIN=[{id:'russian-squat',name:'Russian Squat Routine',builtin:true,text:RUSSIAN},
   {id:'smolov-jr-squat',name:'Smolov Jr (squat)',builtin:true,text:smolovJr('Squat')},
-  {id:'smolov-jr-bench',name:'Smolov Jr (bench)',builtin:true,text:smolovJr('Bench')}];
+  {id:'smolov-jr-bench',name:'Smolov Jr (bench)',builtin:true,text:smolovJr('Bench')},
+  {id:'coan-phillipi-deadlift',name:'Coan-Phillipi Deadlift Routine',builtin:true,text:COAN_PHILLIPI},
+  {id:'sheiko-37',name:'Sheiko #37',builtin:true,text:SHEIKO37}];
 
 const HELP=`Week 1
 Day 1 - Heavy
