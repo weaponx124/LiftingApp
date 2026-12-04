@@ -15,6 +15,7 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - Every finished session shows its date (in History and the schedule). Tap a date to set or correct it.
 - Training max: "Train off (% of 1RM)" takes every percentage from, say, 90% of your max.
 - Program editor has "Repeat last week" and "Add a day" buttons.
+- Backup: "Save backup to Files…" opens the share sheet (iCloud Drive, Google Drive, email); "Copy backup" copies it as text. Restore from a pasted backup or a file.
 - A reminder to back up after a few sessions without one.
 - Works offline and can be added to your home screen. Data is stored on the device. Use the Backup tab to copy it out.
 

@@ -597,10 +597,11 @@ function editView(){
 <details class="card"><summary><b>How to write a program</b></summary><pre class="help">${esc(HELP)}</pre></details>`;
 }
 function backupView(){
-  return`<h1>Backup</h1><p class="mute">Your log lives in this browser${remote?' and is synced to your Claude account':''}. Copy a backup now and then, and paste it back here to restore it or move it to another phone.</p>
-<div class="row"><button class="btn pri" data-act="copy">Copy backup</button><button class="btn" data-act="download">Download file</button></div><p class="small mute" id="bmsg"></p>
+  return`<h1>Backup</h1><p class="mute">Your log lives in this browser${remote?' and is synced to your Claude account':''}. Save a backup now and then. To restore it, or move it to another phone, choose the file or paste the text below.</p>
+<div class="row"><button class="btn pri" data-act="share">Save backup to Files…</button><button class="btn" data-act="copy">Copy backup</button></div>
+<p class="small mute" style="margin-top:8px">"Save backup to Files…" opens your phone's share sheet: choose <b>Save to Files</b> (iCloud Drive), Google Drive, email or Notes.</p><p class="small" id="bmsg" role="status"></p>
 <h2 style="margin-top:24px">Restore</h2><label for="imp">Paste a backup</label><textarea id="imp" style="min-height:140px" placeholder='{"v":1,...}'></textarea>
-<label for="impf">…or choose a backup file</label><input id="impf" type="file" accept=".json,application/json">
+<label for="impf">…or choose a backup file</label><input id="impf" type="file" accept=".json,.txt,application/json,text/plain">
 <div class="row" style="margin-top:12px"><button class="btn" data-act="import">${armed==='imp'?'Tap again: this replaces everything':'Restore backup'}</button></div><p class="err" id="ierr"></p>`;
 }
 /* ---------- history ---------- */
@@ -748,6 +749,14 @@ document.addEventListener('click',e=>{
   }
   else if(a==='del-prog'){if(armed!=='delprog'){arm('delprog');render();return}armed=null;snap();toast('Program deleted');S.programs=S.programs.filter(p=>p.id!==draft.id);mode=null;draft=null;save();render()}
   else if(a==='copy'){const txt=JSON.stringify(S);navigator.clipboard.writeText(txt).then(()=>{S.lastBackup=Date.now();save();$('#bmsg').textContent='Backup copied. Paste it into a note or email to yourself.'},()=>{$('#imp').value=txt;$('#bmsg').textContent="Couldn't reach the clipboard. The backup is in the box below; select it and copy."})}
+  else if(a==='share'){
+    const txt=JSON.stringify(S),base='overload-backup-'+today(),msg=m=>{const e=$('#bmsg');if(e)e.textContent=m};
+    const done=()=>{S.lastBackup=Date.now();save();msg('Backup saved. Keep it somewhere safe, like iCloud Drive or Google Drive.')};
+    let file=null;
+    try{for(const[ext,type]of[['json','application/json'],['txt','text/plain']]){const f=new File([txt],base+'.'+ext,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){file=f;break}}}catch(err){}
+    if(file){navigator.share({files:[file],title:'Overload backup'}).then(done,err=>{if(err&&err.name==='AbortError')return;downloadBackup(txt,base,done,msg)});return}
+    downloadBackup(txt,base,done,msg);
+  }
   else if(a==='download'){try{const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='overload-backup-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);S.lastBackup=Date.now();save();$('#bmsg').textContent='If no file appeared, use Copy backup instead.'}catch(err){$('#bmsg').textContent='Downloads are blocked here. Use Copy backup.'}}
   else if(a==='import'){
     let s;try{s=JSON.parse($('#imp').value)}catch(err){$('#ierr').textContent="That doesn't look like an Overload backup.";return}
@@ -773,6 +782,10 @@ document.addEventListener('input',e=>{
   if(t.dataset.note){const c=cyc();(c.notes=c.notes||{})[t.dataset.note]=t.value;clearTimeout(ntT);ntT=setTimeout(save,400);return}
   if(t.dataset.p&&draft){draft[t.dataset.p]=t.value;clearTimeout(pvT);pvT=setTimeout(()=>{const p=$('#pprev');if(p)p.innerHTML=previewHTML()},250)}
 });
+function downloadBackup(txt,base,done,msg){
+  try{const u=URL.createObjectURL(new Blob([txt],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=base+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);done();msg('Backup file downloaded. If nothing appeared, use Copy backup instead.')}
+  catch(err){msg("This browser can't save files here. Use Copy backup and paste it into a note.")}
+}
 /* undo, set sheet, long press */
 let undoSnap=null,toastT=0,sheetK=null,lpT=0,skipClick=false;
 function snap(){undoSnap=JSON.stringify(S)}
