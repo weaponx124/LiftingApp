@@ -1,6 +1,6 @@
 {
-  "name": "Bar Log",
-  "short_name": "Bar Log",
+  "name": "Overload",
+  "short_name": "Overload",
   "description": "Percentage-based powerlifting program tracker",
   "start_url": "./index.html",
   "scope": "./",

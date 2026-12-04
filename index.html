@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#d7262f">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Bar Log">
-<title>Bar Log</title>
+<meta name="apple-mobile-web-app-title" content="Overload">
+<title>Overload</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -97,7 +97,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th,.tbl td{pad
 </style>
 </head>
 <body>
-<header><div class="brand">Bar<b>Log</b></div><div class="sync" id="sync">Saved on this device</div></header>
+<header><div class="brand">Over<b>load</b></div><div class="sync" id="sync">Saved on this device</div></header>
 <main id="app"><p class="mute">Loading…</p></main>
 <div id="toast" hidden role="status"></div><div id="sheet" hidden></div>
 <nav id="tabs">
@@ -498,7 +498,7 @@ function dayBody(c,w,d,big){
 function trainView(){
   if(mode==='start')return startView();
   const c=cyc();
-  if(!c)return`<div class="empty"><h1>Start a program</h1><p class="mute">Pick a program, enter your 1RM, and Bar Log works out every weight. Check off sets as you go.</p><button class="btn pri" data-act="new-cycle">Start a program</button></div>`;
+  if(!c)return`<div class="empty"><h1>Start a program</h1><p class="mute">Pick a program, enter your 1RM, and Overload works out every weight. Check off sets as you go.</p><button class="btn pri" data-act="new-cycle">Start a program</button></div>`;
   const days=allDays(c),doneN=days.filter(([w,d])=>dayDone(c,w,d)).length,nx=nextDay(c);
   let h='';
   if(S.cycles.length>1)h+=`<label for="cycsel">Current program</label><select id="cycsel">${S.cycles.map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(x.name)} · started ${esc(x.started)}${nextDay(x)?'':' · finished'}</option>`).join('')}</select>`;
@@ -748,10 +748,10 @@ document.addEventListener('click',e=>{
   }
   else if(a==='del-prog'){if(armed!=='delprog'){arm('delprog');render();return}armed=null;snap();toast('Program deleted');S.programs=S.programs.filter(p=>p.id!==draft.id);mode=null;draft=null;save();render()}
   else if(a==='copy'){const txt=JSON.stringify(S);navigator.clipboard.writeText(txt).then(()=>{S.lastBackup=Date.now();save();$('#bmsg').textContent='Backup copied. Paste it into a note or email to yourself.'},()=>{$('#imp').value=txt;$('#bmsg').textContent="Couldn't reach the clipboard. The backup is in the box below; select it and copy."})}
-  else if(a==='download'){try{const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='barlog-backup-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);S.lastBackup=Date.now();save();$('#bmsg').textContent='If no file appeared, use Copy backup instead.'}catch(err){$('#bmsg').textContent='Downloads are blocked here. Use Copy backup.'}}
+  else if(a==='download'){try{const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='overload-backup-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);S.lastBackup=Date.now();save();$('#bmsg').textContent='If no file appeared, use Copy backup instead.'}catch(err){$('#bmsg').textContent='Downloads are blocked here. Use Copy backup.'}}
   else if(a==='import'){
-    let s;try{s=JSON.parse($('#imp').value)}catch(err){$('#ierr').textContent="That doesn't look like a Bar Log backup.";return}
-    if(!s||!s.v||!Array.isArray(s.cycles)||!Array.isArray(s.programs)){$('#ierr').textContent="That doesn't look like a Bar Log backup.";return}
+    let s;try{s=JSON.parse($('#imp').value)}catch(err){$('#ierr').textContent="That doesn't look like an Overload backup.";return}
+    if(!s||!s.v||!Array.isArray(s.cycles)||!Array.isArray(s.programs)){$('#ierr').textContent="That doesn't look like an Overload backup.";return}
     if(armed!=='imp'){const v=$('#imp').value;arm('imp');render();$('#imp').value=v;return}
     armed=null;snap();S=s;save();tab='train';mode=null;render();toast('Backup restored');
   }

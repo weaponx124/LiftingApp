@@ -1,4 +1,4 @@
-# Bar Log
+# Overload
 
 A small phone-first web app for running percentage-based powerlifting programs.
 
