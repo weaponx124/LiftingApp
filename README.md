@@ -8,6 +8,13 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - Change a 1RM part way through and every weight recalculates. Your checkmarks stay.
 - When you finish a cycle it suggests new maxes from your heaviest completed sets (for example the 105% single in the Russian routine).
 - History tab: a chart of each lift's max over time, every cycle you've run, and a dated log of finished sessions.
+- Tap a set when it's done. Press and hold to log the reps and weight you actually did (sets marked `1+` always ask). Logged sets show in blue, missed reps in red.
+- Undo after marking a session done, clearing checks, deleting a cycle or program, or restoring a backup.
+- Estimated max: logged sets (Epley formula, up to 10 reps) and heavy singles suggest an updated 1RM. You can also log a tested max on the History tab. New programs start from your latest max.
+- Session notes, shown in the schedule and in History.
+- Training max: "Train off (% of 1RM)" takes every percentage from, say, 90% of your max.
+- Program editor has "Repeat last week" and "Add a day" buttons.
+- A reminder to back up after a few sessions without one.
 - Works offline and can be added to your home screen. Data is stored on the device. Use the Backup tab to copy it out.
 
 ## Program format
