@@ -754,8 +754,8 @@ document.addEventListener('click',e=>{
     const done=()=>{S.lastBackup=Date.now();save();msg('Backup saved. Keep it somewhere safe, like iCloud Drive or Google Drive.')};
     let file=null;
     try{for(const[ext,type]of[['json','application/json'],['txt','text/plain']]){const f=new File([txt],base+'.'+ext,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){file=f;break}}}catch(err){}
-    if(file){navigator.share({files:[file],title:'Overload backup'}).then(done,err=>{if(err&&err.name==='AbortError')return;downloadBackup(txt,base,done,msg)});return}
-    downloadBackup(txt,base,done,msg);
+    if(file){navigator.share({files:[file],title:'Overload backup'}).then(done,err=>{if(err&&err.name==='AbortError')return;saveAs(txt,base,done,msg)});return}
+    saveAs(txt,base,done,msg);
   }
   else if(a==='download'){try{const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='overload-backup-'+today()+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);S.lastBackup=Date.now();save();$('#bmsg').textContent='If no file appeared, use Copy backup instead.'}catch(err){$('#bmsg').textContent='Downloads are blocked here. Use Copy backup.'}}
   else if(a==='import'){
@@ -782,8 +782,16 @@ document.addEventListener('input',e=>{
   if(t.dataset.note){const c=cyc();(c.notes=c.notes||{})[t.dataset.note]=t.value;clearTimeout(ntT);ntT=setTimeout(save,400);return}
   if(t.dataset.p&&draft){draft[t.dataset.p]=t.value;clearTimeout(pvT);pvT=setTimeout(()=>{const p=$('#pprev');if(p)p.innerHTML=previewHTML()},250)}
 });
+async function saveAs(txt,base,done,msg){
+  if(window.showSaveFilePicker){
+    try{const h=await showSaveFilePicker({suggestedName:base+'.json',types:[{description:'Overload backup',accept:{'application/json':['.json']}}]});
+      const w=await h.createWritable();await w.write(txt);await w.close();S.lastBackup=Date.now();save();msg(`Backup saved as ${h.name}.`);return}
+    catch(err){if(err&&err.name==='AbortError')return}
+  }
+  downloadBackup(txt,base,done,msg);
+}
 function downloadBackup(txt,base,done,msg){
-  try{const u=URL.createObjectURL(new Blob([txt],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=base+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);done();msg('Backup file downloaded. If nothing appeared, use Copy backup instead.')}
+  try{const u=URL.createObjectURL(new Blob([txt],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=base+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);done();msg(`Downloaded ${base}.json to your Downloads folder (on a phone: Files app or My Files › Downloads). If nothing appeared, use Copy backup instead.`)}
   catch(err){msg("This browser can't save files here. Use Copy backup and paste it into a note.")}
 }
 /* undo, set sheet, long press */
