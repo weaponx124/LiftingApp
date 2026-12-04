@@ -81,6 +81,9 @@ pre.help{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;backgro
 .log{list-style:none;margin:0;padding:0}.log li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.log li:first-child{border-top:0}.log .d{white-space:nowrap;color:var(--mute);font-size:14px}
 .dot{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .dot.mod{background:var(--blue);border-color:var(--blue);color:#fff}.dot.miss{background:var(--red);border-color:var(--red);color:#fff}
+.dchg{position:relative;display:inline-flex;align-items:center;min-height:40px;font-weight:600;text-decoration:underline dotted 1px;text-underline-offset:4px;cursor:pointer}
+.dchg input{position:absolute;inset:0;opacity:0;width:100%;min-height:0;padding:0;border:0;cursor:pointer}
+.ld{font-size:15px;color:var(--ink)}.ld .dchg{min-height:32px}
 .logged{font-size:13px;color:var(--mute);margin-top:6px}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
 textarea.nt{min-height:72px;font:15px/1.45 Inter,system-ui,sans-serif}
@@ -423,9 +426,12 @@ function weightOf(c,it,g){
 }
 const dayKeys=(c,w,d)=>{const k=[];c.plan.weeks[w].days[d].items.forEach((it,i)=>it.groups.forEach((g,j)=>{for(let s=0;s<g.sets;s++)k.push(`${w}-${d}-${i}-${j}-${s}`)}));return k};
 const dayDone=(c,w,d)=>{const k=dayKeys(c,w,d);return k.length>0&&k.every(x=>c.done[x])};
-const dayDate=(c,w,d)=>{let m=0;for(const k of dayKeys(c,w,d)){const v=c.done[k];if(v>1&&v>m)m=v}return m||null};
+const dayDate=(c,w,d)=>{const o=c.dates&&c.dates[w+'-'+d];if(o)return o;let m=0;for(const k of dayKeys(c,w,d)){const v=c.done[k];if(v>1&&v>m)m=v}return m||null};
 const parseDay=s=>{const[y,m,d]=String(s).split('-').map(Number);return y?new Date(y,m-1,d).getTime():Date.now()};
 const fdate=(t,yr)=>new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',...(yr?{year:'numeric'}:{})});
+const fday=t=>{const d=new Date(t);return d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',...(d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})};
+const isoDay=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dateEdit=(c,w,d)=>{const t=dayDate(c,w,d);return`<label class="dchg">${t?fday(t):'Add date'}<input type="date" data-sdate="${esc(c.id)}|${w}-${d}" value="${t?isoDay(t):''}" aria-label="Date of this session"></label>`};
 const dayStarted=(c,w,d)=>dayKeys(c,w,d).some(x=>c.done[x]);
 const actual=(c,it,g,k)=>{const l=c.log&&c.log[k];return{wt:l&&l.wt!=null?l.wt:weightOf(c,it,g),reps:l&&l.reps!=null?l.reps:g.reps,logged:!!l}};
 const e1rm=(wt,reps)=>reps<=1?wt:wt*(1+reps/30);
@@ -511,7 +517,7 @@ function trainView(){
   h+=`<h2 style="margin-top:22px">Full schedule</h2>`;
   c.plan.weeks.forEach((wk,w)=>{const dn=wk.days.filter((_,d)=>dayDone(c,w,d)).length;const open=nx&&nx[0]===w;
     h+=`<details class="wk" data-keep="wk-${c.id}-${w}" ${(keepOpen['wk-'+c.id+'-'+w]??open)?'open':''}><summary>${esc(wk.label)}<span>${dn}/${wk.days.length} done</span></summary>${wk.days.map((dy,d)=>{const dd=dayDone(c,w,d);
-      return`<div class="day ${dd?'done':''}"><div class="dh"><h3>${esc(dy.label)}</h3>${dd?`<button class="btn sm" data-act="day" data-w="${w}" data-d="${d}">Undo</button>`:`<button class="btn sm" data-act="day" data-w="${w}" data-d="${d}">${dayStarted(c,w,d)?'Finish':'Mark done'}</button>`}</div>${dd?`<div class="tick">Done${dayDate(c,w,d)?' · '+fdate(dayDate(c,w,d)):''}</div>`:''}${noteBlock(c,w,d,nx)}${dayBody(c,w,d,false)}</div>`}).join('')}</details>`});
+      return`<div class="day ${dd?'done':''}"><div class="dh"><h3>${esc(dy.label)}</h3>${dd?`<button class="btn sm" data-act="day" data-w="${w}" data-d="${d}">Undo</button>`:`<button class="btn sm" data-act="day" data-w="${w}" data-d="${d}">${dayStarted(c,w,d)?'Finish':'Mark done'}</button>`}</div>${dd?`<div class="tick">Done · ${dateEdit(c,w,d)}</div>`:''}${noteBlock(c,w,d,nx)}${dayBody(c,w,d,false)}</div>`}).join('')}</details>`});
   h+=`<details class="card" data-keep="cset" ${keepOpen.cset?'open':''}><summary><b>Maxes &amp; settings</b></summary>
 <p class="small mute">Change a 1RM and every weight recalculates. Your checkmarks stay.</p>
 <div class="grid2">${Object.keys(c.maxes).map(k=>`<div><label for="mx-${esc(k)}">${esc(k)} 1RM (${c.unit})</label><input id="mx-${esc(k)}" type="number" inputmode="decimal" data-max="${esc(k)}" value="${esc(c.maxes[k])}"></div>`).join('')}
@@ -613,7 +619,7 @@ function sessionLog(){
   S.cycles.forEach(c=>allDays(c).forEach(([w,d])=>{n++;if(!dayDone(c,w,d))return;const dy=c.plan.weeks[w].days[d];
     let top=null;dy.items.forEach((it,i)=>it.groups.forEach((g,j)=>{for(let s=0;s<g.sets;s++){const a=actual(c,it,g,`${w}-${d}-${i}-${j}-${s}`);
       if(a.wt!=null&&(!top||a.wt>top.wt||(a.wt===top.wt&&a.reps>top.reps)))top={wt:a.wt,reps:a.reps,txt:`${it.name} ${a.reps}${g.amrap&&!a.logged?'+':''} × ${fmt(a.wt)} ${c.unit}`}}}));
-    out.push({n,t:dayDate(c,w,d),c,label:`${c.plan.weeks[w].label} · ${dy.label}`,top,note:(c.notes||{})[w+'-'+d]})}));
+    out.push({n,w,d,t:dayDate(c,w,d),c,label:`${c.plan.weeks[w].label} · ${dy.label}`,top,note:(c.notes||{})[w+'-'+d]})}));
   return out.sort((a,b)=>(b.t||0)-(a.t||0)||b.n-a.n);
 }
 function historyView(){
@@ -643,7 +649,7 @@ ${i>=0?`<div class="fig" data-ch="${i}"><svg tabindex="0" role="img" aria-label=
 <div class="small" style="margin-top:4px">${Object.entries(c.maxes).map(([k,v])=>`${esc(k)} ${fmt(+v)}${hit[k]&&hit[k]>v?` → <b>${fmt(hit[k])}</b>`:''} ${c.unit}`).join(' · ')}</div></div>
 <button class="btn sm" data-act="open-cycle" data-id="${esc(c.id)}">Open</button></div>`});
   h+=`<h2 style="margin-top:24px">Recent sessions</h2>`;
-  h+=log.length?`<ul class="log card">${log.slice(0,40).map(r=>`<li><div><b>${esc(r.label)}</b><div class="small mute">${esc(r.c.name)}${r.top?' · '+esc(r.top.txt):''}</div>${r.note?`<div class="small">${esc(r.note)}</div>`:''}</div><span class="d">${r.t?fdate(r.t):'—'}</span></li>`).join('')}</ul>`:`<p class="mute">No sessions checked off yet.</p>`;
+  h+=log.length?`<p class="small mute">Tap a date to change it.</p><ul class="log card">${log.slice(0,60).map(r=>`<li><div><div class="ld">${dateEdit(r.c,r.w,r.d)}</div><b>${esc(r.label)}</b><div class="small mute">${esc(r.c.name)}${r.top?' · '+esc(r.top.txt):''}</div>${r.note?`<div class="small">${esc(r.note)}</div>`:''}</div></li>`).join('')}</ul>`:`<p class="mute">No sessions checked off yet.</p>`;
   return h;
 }
 function drawFig(f){
@@ -681,6 +687,7 @@ function render(){
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
+  if(e.target.matches('.dchg input')){try{e.target.showPicker()}catch(err){}return}
   const t=e.target.closest('[data-tab],[data-act]');if(!t)return;
   if(t.dataset.tab){tab=t.dataset.tab;mode=null;armed=null;history.replaceState(null,'','#'+tab);render();scrollTo(0,0);return}
   const a=t.dataset.act,c=cyc();
@@ -751,6 +758,8 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target,c=cyc();
+  if(t.dataset.sdate){const[id,k]=t.dataset.sdate.split('|'),cy=S.cycles.find(x=>x.id===id);if(!cy)return;cy.dates=cy.dates||{};
+    if(t.value)cy.dates[k]=parseDay(t.value)+12*36e5;else delete cy.dates[k];save();render();return}
   if(t.id==='cycsel'){S.active=t.value;save();render()}
   else if(t.dataset.max!=null){const v=parseFloat(t.value);if(v>0){c.maxes[t.dataset.max]=v;save();render()}}
   else if(t.dataset.cset){const k=t.dataset.cset;if(k==='name'){if(t.value.trim())c.name=t.value.trim()}else{const v=parseFloat(t.value);if(v>=0)c[k]=v}save();render()}

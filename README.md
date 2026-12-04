@@ -12,6 +12,7 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - Undo after marking a session done, clearing checks, deleting a cycle or program, or restoring a backup.
 - Estimated max: logged sets (Epley formula, up to 10 reps) and heavy singles suggest an updated 1RM. You can also log a tested max on the History tab. New programs start from your latest max.
 - Session notes, shown in the schedule and in History.
+- Every finished session shows its date (in History and the schedule). Tap a date to set or correct it.
 - Training max: "Train off (% of 1RM)" takes every percentage from, say, 90% of your max.
 - Program editor has "Repeat last week" and "Add a day" buttons.
 - A reminder to back up after a few sessions without one.
