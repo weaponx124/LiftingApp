@@ -598,8 +598,8 @@ function editView(){
 }
 function backupView(){
   return`<h1>Backup</h1><p class="mute">Your log lives in this browser${remote?' and is synced to your Claude account':''}. Save a backup now and then. To restore it, or move it to another phone, choose the file or paste the text below.</p>
-<div class="row"><button class="btn pri" data-act="share">Save backup to Files…</button><button class="btn" data-act="copy">Copy backup</button></div>
-<p class="small mute" style="margin-top:8px">"Save backup to Files…" opens your phone's share sheet: choose <b>Save to Files</b> (iCloud Drive), Google Drive, email or Notes.</p><p class="small" id="bmsg" role="status"></p>
+<div class="row"><button class="btn pri" data-act="share">Save backup…</button><button class="btn" data-act="copy">Copy backup</button></div>
+<p class="small mute" style="margin-top:8px">"Save backup…" opens your phone's share menu. On Android pick <b>Drive</b> (Save to Drive) or Gmail; on iPhone pick <b>Save to Files</b>. On a computer you choose a folder.</p><p class="small" id="bmsg" role="status"></p>
 <h2 style="margin-top:24px">Restore</h2><label for="imp">Paste a backup</label><textarea id="imp" style="min-height:140px" placeholder='{"v":1,...}'></textarea>
 <label for="impf">…or choose a backup file</label><input id="impf" type="file" accept=".json,.txt,application/json,text/plain">
 <div class="row" style="margin-top:12px"><button class="btn" data-act="import">${armed==='imp'?'Tap again: this replaces everything':'Restore backup'}</button></div><p class="err" id="ierr"></p>`;
