@@ -142,7 +142,13 @@ Day 2
 Squat: 6x2 @80%
 Day 3
 Squat: 1x1 @105% new max attempt`;
-const BUILTIN=[{id:'russian-squat',name:'Russian Squat Routine',builtin:true,text:RUSSIAN}];
+const smolovJr=lift=>`# Smolov Jr: 3 weeks, 4 sessions a week. Percentages are of your ${lift.toLowerCase()} 1RM.
+# Week 2 adds 10 lb and week 3 adds 20 lb on top of the percentages (converted if you train in kg).
+# Starting from a slightly conservative max is common. Rest a few days, then test your new max.
+`+[0,10,20].map((add,w)=>`Week ${w+1}\n`+[[6,6,70],[7,5,75],[8,4,80],[10,3,85]].map(([s,r,p],d)=>`Day ${d+1}\n${lift}: ${s}x${r} @${p}%${add?'+'+add+'lb':''}`).join('\n')).join('\n');
+const BUILTIN=[{id:'russian-squat',name:'Russian Squat Routine',builtin:true,text:RUSSIAN},
+  {id:'smolov-jr-squat',name:'Smolov Jr (squat)',builtin:true,text:smolovJr('Squat')},
+  {id:'smolov-jr-bench',name:'Smolov Jr (bench)',builtin:true,text:smolovJr('Bench')}];
 
 const HELP=`Week 1
 Day 1 - Heavy
@@ -155,6 +161,8 @@ Plank: 3x1 60 sec
 5x5 = 5 sets of 5 reps
 @80% = percent of that lift's 1RM
 @135 = a fixed weight (no %)
+@70%+10lb = percent plus a fixed amount
+           (kg/lb converted for you)
 1+ = as many reps as you can
 [Squat] = use the Squat 1RM for this lift
 Commas = several set groups for one lift
@@ -174,12 +182,13 @@ function parse(text){
     if(!day){if(!wk){wk={label:'Week 1',days:[]};out.weeks.push(wk)}day={label:'Day '+(wk.days.length+1),items:[]};wk.days.push(day)}
     const item={name:m[1].trim(),ref:(m[2]||'').trim(),groups:[]};
     for(const part of m[3].split(',')){
-      const g=part.trim().match(/^(\d+)\s*[x×]\s*(\d+)\s*(\+?)\s*(?:@\s*(rpe\s*[\d.]+|[\d.]+\s*%|[\d.]+)\s*(?:kg|lbs?)?)?\s*(.*)$/i);
+      const g=part.trim().match(/^(\d+)\s*[x×]\s*(\d+)\s*(\+?)\s*(?:@\s*(rpe\s*[\d.]+|[\d.]+\s*%(?:\s*[+-]\s*[\d.]+\s*(?:kg|lbs?)?)?|[\d.]+\s*(?:kg|lbs?)?))?\s*(.*)$/i);
       if(!g){out.errors.push(`Line ${n+1}: can't read "${part.trim()}" (try 5x5 @80%)`);continue}
       const grp={sets:+g[1],reps:+g[2],amrap:!!g[3],note:g[5]||''};const at=(g[4]||'').toLowerCase();
       if(at.startsWith('rpe'))grp.rpe=at.replace(/rpe\s*/,'');
-      else if(at.endsWith('%')){grp.pct=parseFloat(at);lifts.add(item.ref||item.name)}
-      else if(at)grp.abs=parseFloat(at);
+      else if(at.includes('%')){const q=at.match(/^([\d.]+)\s*%(?:\s*([+-])\s*([\d.]+)\s*(kg|lbs?)?)?/);grp.pct=parseFloat(q[1]);
+        if(q[3]){grp.add=(q[2]==='-'?-1:1)*parseFloat(q[3]);if(q[4])grp.addUnit=q[4].startsWith('kg')?'kg':'lb'}lifts.add(item.ref||item.name)}
+      else if(at){const q=at.match(/^([\d.]+)\s*(kg|lbs?)?/);grp.abs=parseFloat(q[1]);if(q[2])grp.absUnit=q[2].startsWith('kg')?'kg':'lb'}
       if(grp.sets<1||grp.sets>30){out.errors.push(`Line ${n+1}: ${grp.sets} sets looks wrong`);continue}
       item.groups.push(grp);
     }
@@ -225,9 +234,11 @@ async function connect(){
 const allPrograms=()=>[...BUILTIN,...S.programs];
 const findProg=id=>allPrograms().find(p=>p.id===id);
 const cyc=()=>S.cycles.find(c=>c.id===S.active)||S.cycles[0];
+const conv=(v,from,to)=>!from||from===to?v:from==='lb'?v*0.45359237:v/0.45359237;
 function weightOf(c,it,g){
-  if(g.pct!=null){const m=+c.maxes[it.ref||it.name];if(!m)return null;const inc=+c.inc||1;return Math.round(m*g.pct/100/inc)*inc}
-  return g.abs??null;
+  const inc=+c.inc||1,r=v=>Math.round(v/inc)*inc;
+  if(g.pct!=null){const m=+c.maxes[it.ref||it.name];if(!m)return null;return r(m*g.pct/100+conv(g.add||0,g.addUnit,c.unit))}
+  if(g.abs==null)return null;return g.absUnit&&g.absUnit!==c.unit?r(conv(g.abs,g.absUnit,c.unit)):g.abs;
 }
 const dayKeys=(c,w,d)=>{const k=[];c.plan.weeks[w].days[d].items.forEach((it,i)=>it.groups.forEach((g,j)=>{for(let s=0;s<g.sets;s++)k.push(`${w}-${d}-${i}-${j}-${s}`)}));return k};
 const dayDone=(c,w,d)=>{const k=dayKeys(c,w,d);return k.length>0&&k.every(x=>c.done[x])};
@@ -271,7 +282,7 @@ function groupHTML(c,w,d,i,j,it,g,big){
   const wt=weightOf(c,it,g);let dots='';
   for(let s=0;s<g.sets;s++){const k=`${w}-${d}-${i}-${j}-${s}`;dots+=`<button class="dot ${c.done[k]?'on':''}" data-act="set" data-k="${k}" aria-pressed="${!!c.done[k]}" aria-label="Set ${s+1}">${s+1}</button>`}
   const wtxt=wt!=null?`<span class="w">${fmt(wt)}<small>${c.unit}</small></span>`:(g.pct!=null?`<span class="err">Enter a ${esc(it.ref||it.name)} 1RM</span>`:'');
-  const pc=g.pct!=null?`${fmt(g.pct)}%`:g.rpe?`RPE ${esc(g.rpe)}`:'';
+  const pc=g.pct!=null?`${fmt(g.pct)}%${g.add?` ${g.add>0?'+':'−'} ${fmt(Math.abs(g.add))} ${g.addUnit||c.unit}`:''}`:g.rpe?`RPE ${esc(g.rpe)}`:'';
   return`<div class="grp"><div class="rx">${wtxt}<span class="sr">${g.sets} ${g.sets>1?'sets':'set'} × ${g.reps}${g.amrap?'+':''} ${g.reps===1&&!g.amrap?'rep':'reps'}</span>${pc?`<span class="pc">${pc}</span>`:''}</div>
 ${g.note?`<div class="note">${esc(g.note)}</div>`:''}${big?platesHTML(c,wt):''}<div class="dots">${dots}</div></div>`;
 }
