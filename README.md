@@ -20,6 +20,17 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - A reminder to back up after a few sessions without one.
 - Works offline and can be added to your home screen. Data is stored on the device. Use the Backup tab to copy it out.
 
+## Crew: sharing progress
+
+The Crew tab lets you share your progress with people you pick, and follow theirs.
+Nothing is shared until you turn on "Share my progress"; turning it off deletes the shared copy.
+"Invite someone" sends a link. When someone opens it you get an Allow / Decline request, and you can
+remove anyone later. Each phone gets an anonymous identity (no accounts); clearing the app's data
+creates a new one, so you'd reconnect.
+
+Data lives in the `overload-f56fe` Firebase project (Firestore + anonymous auth). Security rules are
+in `firestore.rules`: paste them into Firebase console > Firestore Database > Rules and publish.
+
 ## Program format
 
 ```
