@@ -575,10 +575,36 @@ ${plan.lifts.map(l=>`<div><label for="s-m-${esc(l)}">${esc(l)} 1RM (${draft.unit
 }
 function programsView(){
   if(mode==='edit')return editView();
+  if(mode==='import')return importView();
   return`<h1>Programs</h1><p class="mute">Programs are written in a short text format, so you can type in any program you run. Percentages turn into weights from the 1RMs you enter when you start one.</p>
 <button class="btn pri" data-act="new-prog">New program</button>
 ${allPrograms().map(p=>{const pl=parse(p.text);return`<div class="card prog"><div><h3>${esc(p.name)}</h3><div class="small mute">${pl.weeks.length} weeks · ${pl.weeks.reduce((a,w)=>a+w.days.length,0)} sessions${pl.lifts.length?' · 1RMs: '+pl.lifts.map(esc).join(', '):''}${p.builtin?' · built in':''}</div></div>
-<div class="row"><button class="btn sm" data-act="use-prog" data-id="${esc(p.id)}">Start</button><button class="btn sm" data-act="${p.builtin?'dup-prog':'edit-prog'}" data-id="${esc(p.id)}">${p.builtin?'Copy':'Edit'}</button></div></div>`}).join('')}`;
+<div class="row"><button class="btn sm" data-act="use-prog" data-id="${esc(p.id)}">Start</button><button class="btn sm" data-act="${p.builtin?'dup-prog':'edit-prog'}" data-id="${esc(p.id)}">${p.builtin?'Copy':'Edit'}</button>${p.builtin?'':`<button class="btn sm" data-act="share-prog" data-id="${esc(p.id)}">Share</button>`}</div></div>`}).join('')}`;
+}
+/* ---------- program links ---------- */
+const APP_URL=location.hostname.endsWith('github.io')?location.origin+location.pathname:'https://weaponx124.github.io/LiftingApp/';
+const b64u=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const unb64u=str=>{const s=atob(str.replace(/-/g,'+').replace(/_/g,'/'));const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b};
+async function pipe(bytes,stream){return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())}
+async function encodeProg(p){
+  const raw=new TextEncoder().encode(JSON.stringify({n:p.name,t:p.text}));
+  try{if(window.CompressionStream)return'z'+b64u(await pipe(raw,new CompressionStream('deflate-raw')))}catch(e){}
+  return'r'+b64u(raw);
+}
+async function decodeProg(code){
+  let bytes=unb64u(code.slice(1));if(code[0]==='z')bytes=await pipe(bytes,new DecompressionStream('deflate-raw'));
+  const o=JSON.parse(new TextDecoder().decode(bytes));if(!o||typeof o.n!=='string'||typeof o.t!=='string')throw new Error('bad');
+  return{name:o.n.slice(0,120),text:o.t.slice(0,200000)};
+}
+function importView(){
+  const pl=parse(draft.text),same=allPrograms().find(p=>p.text.trim()===draft.text.trim());
+  return`<h1>Add a shared program</h1><p class="mute">Someone sent you this program. Add it to your programs to start it whenever you like.</p>
+<label for="i-name">Name</label><input id="i-name" data-p="name" value="${esc(draft.name)}">
+<div class="card">${pl.errors.length?pl.errors.map(e=>`<div class="err">${esc(e)}</div>`).join(''):''}<div class="small mute">${pl.weeks.length} weeks · ${pl.weeks.reduce((a,w)=>a+w.days.length,0)} sessions${pl.lifts.length?' · needs 1RM for: '+pl.lifts.map(esc).join(', '):''}</div>
+${pl.desc.length?`<p class="small">${pl.desc.map(esc).join('<br>')}</p>`:''}</div>
+${same?`<p class="small">You already have this program as <b>${esc(same.name)}</b>. Adding it again makes a second copy.</p>`:''}
+<div class="row"><button class="btn pri" data-act="import-prog">Add program</button><button class="btn" data-act="cancel">Not now</button></div>
+<details class="card"><summary><b>See the program</b></summary><pre class="help">${esc(draft.text)}</pre></details>`;
 }
 function previewHTML(){
   const pl=parse(draft.text);
@@ -747,6 +773,10 @@ document.addEventListener('click',e=>{
     const i=S.programs.findIndex(p=>p.id===draft.id),rec={id:draft.id,name:draft.name.trim(),text:draft.text};
     i>=0?S.programs[i]=rec:S.programs.push(rec);mode=null;draft=null;save();render();
   }
+  else if(a==='share-prog'){const p=findProg(t.dataset.id);encodeProg(p).then(code=>{const url=APP_URL+'#prog='+code;
+      const fallback=()=>navigator.clipboard.writeText(url).then(()=>toast('Link copied. Paste it in a text or email.'),()=>toast("Couldn't share or copy the link here."));
+      if(navigator.share)navigator.share({title:'Overload program: '+p.name,text:`Here's my "${p.name}" program for Overload. Tap the link to add it.`,url}).catch(err=>{if(!err||err.name!=='AbortError')fallback()});else fallback()})}
+  else if(a==='import-prog'){const name=draft.name.trim()||'Shared program';S.programs.push({id:uid(),name,text:draft.text});mode=null;draft=null;save();render();toast(`"${name}" added to your programs`)}
   else if(a==='del-prog'){if(armed!=='delprog'){arm('delprog');render();return}armed=null;snap();toast('Program deleted');S.programs=S.programs.filter(p=>p.id!==draft.id);mode=null;draft=null;save();render()}
   else if(a==='copy'){const txt=JSON.stringify(S);navigator.clipboard.writeText(txt).then(()=>{S.lastBackup=Date.now();save();$('#bmsg').textContent='Backup copied. Paste it into a note or email to yourself.'},()=>{$('#imp').value=txt;$('#bmsg').textContent="Couldn't reach the clipboard. The backup is in the box below; select it and copy."})}
   else if(a==='share'){
@@ -814,6 +844,8 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest('.dot'))e.preven
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetK)closeSheet();if(e.key==='Enter'&&sheetK&&e.target.closest('#sheet input')){e.preventDefault();$('[data-act="save-set"]').click()}});
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['train','programs','history','backup'].includes(h)&&h!==tab){tab=h;mode=null;render()}});
 
+if(location.hash.startsWith('#prog=')){const code=location.hash.slice(6);tab='programs';history.replaceState(null,'','#programs');
+  decodeProg(code).then(p=>{mode='import';draft=p;render();scrollTo(0,0)},()=>{render();toast("That program link didn't come through whole. Ask for it to be sent again.")})}
 render();
 connect();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
