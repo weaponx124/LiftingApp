@@ -84,6 +84,14 @@ pre.help{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;backgro
 .dchg{position:relative;display:inline-flex;align-items:center;min-height:40px;font-weight:600;text-decoration:underline dotted 1px;text-underline-offset:4px;cursor:pointer}
 .dchg input{position:absolute;inset:0;opacity:0;width:100%;min-height:0;padding:0;border:0;cursor:pointer}
 .ld{font-size:15px;color:var(--ink)}.ld .dchg{min-height:32px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:52px;cursor:pointer;margin:0}
+.sw input{appearance:none;-webkit-appearance:none;width:52px;height:32px;min-height:0;border-radius:16px;background:var(--line);position:relative;flex:none;border:0;padding:0;cursor:pointer;transition:background .2s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw input:checked{background:var(--ok)}.sw input:checked::after{transform:translateX(20px)}
+.chk{display:flex;gap:10px;align-items:center;font-weight:500;margin:8px 0}.chk input{width:22px;height:22px;min-height:0;flex:none}
+.person{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.person:first-child{border-top:0}
+.ok{color:var(--ok);font-weight:600}
+nav button{font-size:14px}
 .logged{font-size:13px;color:var(--mute);margin-top:6px}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
 textarea.nt{min-height:72px;font:15px/1.45 Inter,system-ui,sans-serif}
@@ -101,7 +109,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th,.tbl td{pad
 <main id="app"><p class="mute">Loading…</p></main>
 <div id="toast" hidden role="status"></div><div id="sheet" hidden></div>
 <nav id="tabs">
-<button data-tab="train">Training</button><button data-tab="programs">Programs</button><button data-tab="history">History</button><button data-tab="backup">Backup</button>
+<button data-tab="train">Training</button><button data-tab="programs">Programs</button><button data-tab="history">History</button><button data-tab="crew" id="crewtab">Crew</button><button data-tab="backup">Backup</button>
 </nav>
 <script>
 {
@@ -393,6 +401,7 @@ function save(){
   S.savedAt=Date.now();
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   if(remote){clearTimeout(timer);timer=setTimeout(push,600)}
+  if(S.share&&S.share.on&&CREW_OK){clearTimeout(pubT);pubT=setTimeout(()=>publish().catch(()=>{}),2500)}
 }
 async function push(){
   if(!remote)return;if(writing){queued=true;return}
@@ -474,26 +483,26 @@ function platesHTML(c,w){
 }
 
 /* ---------- views ---------- */
-let tab=['train','programs','history','backup'].includes(location.hash.slice(1))?location.hash.slice(1):'train';
+let tab=['train','programs','history','crew','backup'].includes(location.hash.slice(1))?location.hash.slice(1):'train';
 let mode=null;        // 'start' | 'edit'
 let draft=null;       // start form or program editor
 let armed=null,armTimer=0;
 function arm(k){armed=k;clearTimeout(armTimer);armTimer=setTimeout(()=>{armed=null;render()},4000)}
 
-function groupHTML(c,w,d,i,j,it,g,big){
+function groupHTML(c,w,d,i,j,it,g,big,ro){
   const wt=weightOf(c,it,g);let dots='';
   const lg=[];
   for(let s=0;s<g.sets;s++){const k=`${w}-${d}-${i}-${j}-${s}`,l=c.log&&c.log[k],on=!!c.done[k];
     const cls=!on?'':l?(l.reps<g.reps?'on miss':'on mod'):'on';
     if(on&&l)lg.push(`set ${s+1}: ${l.reps} × ${fmt(l.wt)}`);
-    dots+=`<button class="dot ${cls}" data-act="set" data-k="${k}" aria-pressed="${on}" aria-label="Set ${s+1}${on&&l?`, ${l.reps} reps at ${fmt(l.wt)} ${c.unit}`:''}">${s+1}</button>`}
+    dots+=ro?`<span class="dot ${cls}" style="display:inline-grid;place-items:center" aria-label="Set ${s+1}${on?' done':''}">${s+1}</span>`:`<button class="dot ${cls}" data-act="set" data-k="${k}" aria-pressed="${on}" aria-label="Set ${s+1}${on&&l?`, ${l.reps} reps at ${fmt(l.wt)} ${c.unit}`:''}">${s+1}</button>`}
   const wtxt=wt!=null?`<span class="w">${fmt(wt)}<small>${c.unit}</small></span>`:(g.pct!=null?`<span class="err">Enter a ${esc(it.ref||it.name)} 1RM</span>`:'');
   const pc=g.pct!=null?`${fmt(g.pct)}%${g.add?` ${g.add>0?'+':'−'} ${fmt(Math.abs(g.add))} ${g.addUnit||c.unit}`:''}`:g.rpe?`RPE ${esc(g.rpe)}`:'';
   return`<div class="grp"><div class="rx">${wtxt}<span class="sr">${g.sets} ${g.sets>1?'sets':'set'} × ${g.reps}${g.amrap?'+':''} ${g.reps===1&&!g.amrap?'rep':'reps'}</span>${pc?`<span class="pc">${pc}</span>`:''}</div>
 ${g.note?`<div class="note">${esc(g.note)}</div>`:''}${big?platesHTML(c,wt):''}<div class="dots">${dots}</div>${lg.length?`<div class="logged">Logged ${lg.join(' · ')} ${c.unit}</div>`:''}</div>`;
 }
-function dayBody(c,w,d,big){
-  return c.plan.weeks[w].days[d].items.map((it,i)=>`<div class="ex"><div class="exn">${esc(it.name)}${it.ref?` <span class="mute small">(${esc(it.ref)} max)</span>`:''}</div>${it.groups.map((g,j)=>groupHTML(c,w,d,i,j,it,g,big)).join('')}</div>`).join('');
+function dayBody(c,w,d,big,ro){
+  return c.plan.weeks[w].days[d].items.map((it,i)=>`<div class="ex"><div class="exn">${esc(it.name)}${it.ref?` <span class="mute small">(${esc(it.ref)} max)</span>`:''}</div>${it.groups.map((g,j)=>groupHTML(c,w,d,i,j,it,g,big,ro)).join('')}</div>`).join('');
 }
 function trainView(){
   if(mode==='start')return startView();
@@ -641,9 +650,9 @@ function maxSeries(){
   (S.tested||[]).forEach(x=>add(x.lift,parseDay(x.date),+x.value,'Tested max'));
   return Object.entries(by).map(([lift,pts])=>({lift,unit:(S.cycles.find(c=>lift in c.maxes)||{}).unit||'lb',pts:pts.sort((a,b)=>a.t-b.t)}));
 }
-function sessionLog(){
+function sessionLog(cycles){
   const out=[];let n=0;
-  S.cycles.forEach(c=>allDays(c).forEach(([w,d])=>{n++;if(!dayDone(c,w,d))return;const dy=c.plan.weeks[w].days[d];
+  (cycles||S.cycles).forEach(c=>allDays(c).forEach(([w,d])=>{n++;if(!dayDone(c,w,d))return;const dy=c.plan.weeks[w].days[d];
     let top=null;dy.items.forEach((it,i)=>it.groups.forEach((g,j)=>{for(let s=0;s<g.sets;s++){const a=actual(c,it,g,`${w}-${d}-${i}-${j}-${s}`);
       if(a.wt!=null&&(!top||a.wt>top.wt||(a.wt===top.wt&&a.reps>top.reps)))top={wt:a.wt,reps:a.reps,txt:`${it.name} ${a.reps}${g.amrap&&!a.logged?'+':''} × ${fmt(a.wt)} ${c.unit}`}}}));
     out.push({n,w,d,t:dayDate(c,w,d),c,label:`${c.plan.weeks[w].label} · ${dy.label}`,top,note:(c.notes||{})[w+'-'+d]})}));
@@ -707,8 +716,9 @@ const figRO=new ResizeObserver(es=>es.forEach(e=>drawFig(e.target)));
 
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab));
+  $('#crewtab').textContent=crew.reqs.length?`Crew (${crew.reqs.length})`:'Crew';
   if(tab==='train'&&!S.cycles.length&&mode!=='start'){mode='start';newDraft()}
-  figRO.disconnect();$('#app').innerHTML=tab==='programs'?programsView():tab==='backup'?backupView():tab==='history'?historyView():trainView();
+  figRO.disconnect();$('#app').innerHTML=tab==='programs'?programsView():tab==='backup'?backupView():tab==='history'?historyView():tab==='crew'?crewView():trainView();
   document.querySelectorAll('.fig').forEach(f=>figRO.observe(f));
 }
 
@@ -716,7 +726,7 @@ function render(){
 document.addEventListener('click',e=>{
   if(e.target.matches('.dchg input')){try{e.target.showPicker()}catch(err){}return}
   const t=e.target.closest('[data-tab],[data-act]');if(!t)return;
-  if(t.dataset.tab){tab=t.dataset.tab;mode=null;armed=null;history.replaceState(null,'','#'+tab);render();scrollTo(0,0);return}
+  if(t.dataset.tab){tab=t.dataset.tab;mode=null;armed=null;if(tab==='crew'){crew.sel=null;loadCrew(true)}history.replaceState(null,'','#'+tab);render();scrollTo(0,0);return}
   const a=t.dataset.act,c=cyc();
   if(a!=='undo'&&undoSnap){undoSnap=null;$('#toast').hidden=true}
   if(a==='set'){if(skipClick){skipClick=false;return}const k=t.dataset.k,[w,d,i,j]=k.split('-').map(Number),g=c.plan.weeks[w].days[d].items[i].groups[j];
@@ -773,6 +783,27 @@ document.addEventListener('click',e=>{
     const i=S.programs.findIndex(p=>p.id===draft.id),rec={id:draft.id,name:draft.name.trim(),text:draft.text};
     i>=0?S.programs[i]=rec:S.programs.push(rec);mode=null;draft=null;save();render();
   }
+  else if(a==='me-save'){const v=$('#me-name').value.trim();if(!v){$('#me-name').focus();return}S.me={name:v.slice(0,40)};save();render();
+    if(S.followIntent)processFollow();else loadCrew();if(shareCfg().on)publish().catch(()=>{})}
+  else if(a==='me-rename'){S.me=null;save();render()}
+  else if(a==='crew-refresh'){loadCrew()}
+  else if(a==='crew-view'){crew.sel=t.dataset.u;render();scrollTo(0,0)}
+  else if(a==='crew-back'){crew.sel=null;render()}
+  else if(a==='invite'){const sh=shareCfg();(async()=>{try{const f=await fbInit();
+      if(!sh.token){const tk=rid();await f.F.setDoc(fdoc('invites',tk),{owner:f.uid,name:S.me.name,at:f.F.serverTimestamp()});sh.token=tk;save();render()}
+      const url=APP_URL+'#follow='+sh.token+'.'+f.uid,text=`${S.me.name} wants to share their training with you on Overload. Tap the link to follow along.`;
+      const copy=()=>navigator.clipboard.writeText(url).then(()=>toast('Invite link copied. Paste it in a text.'),()=>toast("Couldn't share or copy the link here."));
+      if(navigator.share)navigator.share({title:'Follow my training',text,url}).catch(err=>{if(!err||err.name!=='AbortError')copy()});else copy();
+    }catch(e){toast("Couldn't create an invite. Check your connection.")}})()}
+  else if(a==='invite-new'){const sh=shareCfg(),old=sh.token;sh.token=null;save();render();toast('Old invite link turned off. Tap Invite someone for a new one.');
+    fbInit().then(f=>f.F.deleteDoc(fdoc('invites',old))).catch(()=>{})}
+  else if(a==='req-allow'||a==='req-deny'){const u=t.dataset.u,r=crew.reqs.find(x=>x.uid===u);crew.reqs=crew.reqs.filter(x=>x.uid!==u);
+    if(a==='req-allow'&&r){const sh=shareCfg();sh.viewers=sh.viewers.filter(v=>v.uid!==u);sh.viewers.push({uid:u,name:r.name});save();
+      toast(sh.on?`${r.name} can now see your progress`:`${r.name} allowed. Turn on Share my progress so they can see it.`);if(sh.on)publish().catch(()=>toast("Couldn't update sharing. It'll retry when you log a set."))}
+    render();fbInit().then(f=>f.F.deleteDoc(fdoc('requests',f.uid,'items',u))).catch(()=>{})}
+  else if(a==='viewer-del'){const sh=shareCfg(),v=sh.viewers.find(x=>x.uid===t.dataset.u);sh.viewers=sh.viewers.filter(x=>x.uid!==t.dataset.u);save();render();
+    if(v)toast(`${v.name} can no longer see your progress`);if(sh.on)publish().catch(()=>{})}
+  else if(a==='fol-del'){S.following=(S.following||[]).filter(x=>x.uid!==t.dataset.u);save();render()}
   else if(a==='share-prog'){const p=findProg(t.dataset.id);encodeProg(p).then(code=>{const url=APP_URL+'#prog='+code;
       const fallback=()=>navigator.clipboard.writeText(url).then(()=>toast('Link copied. Paste it in a text or email.'),()=>toast("Couldn't share or copy the link here."));
       if(navigator.share)navigator.share({title:'Overload program: '+p.name,text:`Here's my "${p.name}" program for Overload. Tap the link to add it.`,url}).catch(err=>{if(!err||err.name!=='AbortError')fallback()});else fallback()})}
@@ -797,6 +828,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target,c=cyc();
+  if(t.dataset.share){const sh=shareCfg();sh[t.dataset.share]=t.checked;save();render();
+    if(t.dataset.share==='on'&&!t.checked){sh.pendingDel=true;save();clearTimeout(pubT);fbInit().then(f=>f.F.deleteDoc(fdoc('shares',f.uid))).then(()=>{delete sh.pendingDel;save();toast('Sharing off. Your shared copy is deleted.')},()=>toast("Couldn't reach the sharing service to delete your shared copy. It'll be removed next time the app is online."))}
+    else if(sh.on){delete sh.pendingDel;publish().then(()=>{if(t.dataset.share==='on')toast(sh.viewers.length?'Sharing on':'Sharing on. Invite someone so they can see it.')},()=>toast("Couldn't reach the sharing service. Check your connection."))}
+    return}
   if(t.dataset.sdate){const[id,k]=t.dataset.sdate.split('|'),cy=S.cycles.find(x=>x.id===id);if(!cy)return;cy.dates=cy.dates||{};
     if(t.value)cy.dates[k]=parseDay(t.value)+12*36e5;else delete cy.dates[k];save();render();return}
   if(t.id==='cycsel'){S.active=t.value;save();render()}
@@ -824,6 +859,115 @@ function downloadBackup(txt,base,done,msg){
   try{const u=URL.createObjectURL(new Blob([txt],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=base+'.json';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);done();msg(`Downloaded ${base}.json to your Downloads folder (on a phone: Files app or My Files › Downloads). If nothing appeared, use Copy backup instead.`)}
   catch(err){msg("This browser can't save files here. Use Copy backup and paste it into a note.")}
 }
+/* ---------- crew: opt-in progress sharing (Firebase) ---------- */
+const FB_CFG={apiKey:"AIzaSyC8Huytc2i1AQgIvJJx1M0K7eLpP5HlzZA",authDomain:"overload-f56fe.firebaseapp.com",projectId:"overload-f56fe",storageBucket:"overload-f56fe.firebasestorage.app",messagingSenderId:"373677922592",appId:"1:373677922592:web:087581ea7e7f70fbe75f45"};
+const FB_CDN='https://www.gstatic.com/firebasejs/11.10.0/';
+const CREW_OK=(location.protocol==='https:'&&location.hostname.endsWith('github.io'))||location.hostname==='localhost';
+let fb=null,fbP=null,pubT=0;
+const crew={loaded:false,loading:false,err:'',reqs:[],people:[],sel:null,at:0,invName:''};
+function fbInit(){
+  if(fb)return Promise.resolve(fb);if(fbP)return fbP;
+  fbP=(async()=>{const[A,U,F]=await Promise.all([import(FB_CDN+'firebase-app.js'),import(FB_CDN+'firebase-auth.js'),import(FB_CDN+'firebase-firestore-lite.js')]);
+    const app=A.initializeApp(FB_CFG),auth=U.getAuth(app);await auth.authStateReady();if(!auth.currentUser)await U.signInAnonymously(auth);
+    fb={uid:auth.currentUser.uid,db:F.getFirestore(app),F};return fb})();
+  fbP.catch(()=>{fbP=null});return fbP;
+}
+const fdoc=(...p)=>fb.F.doc(fb.db,...p);
+const shareCfg=()=>S.share||(S.share={on:false,viewers:[],token:null,notes:false});
+const rid=()=>{const a=new Uint8Array(15);crypto.getRandomValues(a);return b64u(a)};
+function sharePayload(){
+  const sh=shareCfg();
+  return JSON.parse(JSON.stringify({active:S.active,tested:S.tested||[],cycles:S.cycles.slice(0,5).map(c=>({id:c.id,name:c.name,plan:{weeks:c.plan.weeks},maxes:c.maxes,unit:c.unit,inc:c.inc,bar:c.bar,tm:c.tm||100,started:c.started,done:c.done,log:c.log||{},dates:c.dates||{},notes:sh.notes?(c.notes||{}):{}}))}));
+}
+async function publish(){
+  const sh=shareCfg();if(!sh.on||!(S.me&&S.me.name))return;const f=await fbInit();
+  await f.F.setDoc(fdoc('shares',f.uid),{name:S.me.name,viewers:sh.viewers.map(v=>v.uid),p:sharePayload(),at:f.F.serverTimestamp()});
+}
+/* values from other people are data: coerce every field before it is rendered */
+const str=(v,n)=>typeof v==='string'?v.slice(0,n||200):'';
+const num=v=>{v=Number(v);return isFinite(v)?v:0};
+function cleanCycle(c){
+  const unit=c.unit==='kg'?'kg':'lb',u=x=>x==='kg'?'kg':x==='lb'?'lb':undefined,o={};
+  const obj=(x,f)=>{const r={};if(x&&typeof x==='object')for(const k of Object.keys(x).slice(0,5000))if(/^[\w.-]{1,40}$/.test(k))r[k]=f(x[k]);return r};
+  const weeks=(c.plan&&Array.isArray(c.plan.weeks)?c.plan.weeks:[]).slice(0,60).map(w=>({label:str(w&&w.label,60),days:(Array.isArray(w&&w.days)?w.days:[]).slice(0,14).map(d=>({label:str(d&&d.label,60),
+    items:(Array.isArray(d&&d.items)?d.items:[]).slice(0,40).map(it=>({name:str(it&&it.name,80),ref:str(it&&it.ref,80),groups:(Array.isArray(it&&it.groups)?it.groups:[]).slice(0,20).map(g=>{
+      const r={sets:Math.max(1,Math.min(30,Math.round(num(g.sets)))),reps:Math.max(0,Math.round(num(g.reps))),amrap:!!g.amrap,note:str(g.note,120)};
+      if(g.pct!=null)r.pct=num(g.pct);if(g.add!=null)r.add=num(g.add);if(u(g.addUnit))r.addUnit=u(g.addUnit);if(g.abs!=null)r.abs=num(g.abs);if(u(g.absUnit))r.absUnit=u(g.absUnit);if(g.rpe!=null)r.rpe=str(String(g.rpe),6);return r})}))}))}));
+  return{id:str(c.id,20),name:str(c.name,80),plan:{weeks},maxes:obj(c.maxes,num),unit,inc:num(c.inc)||1,bar:num(c.bar),tm:num(c.tm)||100,started:/^\d{4}-\d\d-\d\d$/.test(c.started)?c.started:'',
+    done:obj(c.done,num),log:obj(c.log,l=>({reps:num(l&&l.reps),wt:num(l&&l.wt)})),dates:obj(c.dates,num),notes:obj(c.notes,v=>str(v,500))};
+}
+async function loadCrew(quiet){
+  if(!CREW_OK||!(S.me&&S.me.name))return;crew.loading=true;crew.err='';if(!quiet&&tab==='crew')render();
+  try{const f=await fbInit(),F=f.F;
+    const rq=await F.getDocs(F.collection(f.db,'requests',f.uid,'items'));crew.reqs=rq.docs.map(d=>({uid:d.id,name:str(d.data().name,40)||'Someone'}));
+    const ps=await F.getDocs(F.query(F.collection(f.db,'shares'),F.where('viewers','array-contains',f.uid)));
+    crew.people=ps.docs.map(d=>{const x=d.data(),p=x.p||{};return{uid:d.id,name:str(x.name,40)||'Someone',at:x.at&&x.at.toMillis?x.at.toMillis():0,active:str(p.active,20),cycles:(Array.isArray(p.cycles)?p.cycles:[]).slice(0,5).map(cleanCycle)}});
+    const fol=S.following||[];
+    for(const x of fol){if(crew.people.some(p=>p.uid===x.uid)){x.status='ok';continue}
+      try{const r=await F.getDoc(fdoc('requests',x.uid,'items',f.uid));x.status=r.exists()?'pending':'off'}catch(e){x.status='off'}}
+    crew.loaded=true;crew.at=Date.now();
+  }catch(e){crew.err=/permission|insufficient/i.test(String(e&&e.message))?"The sharing database refused the request. If you just set it up, check the security rules were published.":"Couldn't reach the sharing service. Check your connection and tap Refresh."}
+  crew.loading=false;if(tab==='crew'||crew.reqs.length)render();
+}
+async function processFollow(){
+  const fi=S.followIntent;if(!fi||!(S.me&&S.me.name))return;
+  try{const f=await fbInit(),F=f.F;
+    if(fi.owner===f.uid){delete S.followIntent;save();render();toast("That's your own invite link. Send it to the person you want to share with.");return}
+    const inv=await F.getDoc(fdoc('invites',fi.token));
+    if(!inv.exists()||inv.data().owner!==fi.owner){delete S.followIntent;save();render();toast('That invite link has been turned off. Ask for a new one.');return}
+    const oname=str(inv.data().name,40)||'them';
+    await F.setDoc(fdoc('requests',fi.owner,'items',f.uid),{name:S.me.name,token:fi.token,at:F.serverTimestamp()});
+    S.following=(S.following||[]).filter(x=>x.uid!==fi.owner);S.following.push({uid:fi.owner,name:oname,status:'pending'});
+    delete S.followIntent;save();toast(`Request sent. ${oname} needs to tap Allow.`);loadCrew(true);
+  }catch(e){toast("Couldn't send the request. Check your connection and open the link again.")}
+  render();
+}
+function personCard(p){
+  const c=p.cycles.find(x=>x.id===p.active)||p.cycles[0];
+  if(!c)return`<div class="person"><div><b>${esc(p.name)}</b><div class="small mute">Not running a program yet</div></div></div>`;
+  const days=allDays(c),dn=days.filter(([w,d])=>dayDone(c,w,d)).length,last=sessionLog([c])[0];
+  return`<div class="person"><div style="flex:1"><b>${esc(p.name)}</b><div class="small">${esc(c.name)} · ${dn}/${days.length} sessions</div>
+<div class="meter"><i style="width:${days.length?dn/days.length*100:0}%"></i></div><div class="small mute">${last?`Last: ${last.t?fday(last.t):'—'} · ${esc(last.label)}`:'No sessions yet'}</div></div>
+<button class="btn sm" data-act="crew-view" data-u="${esc(p.uid)}">View</button></div>`;
+}
+function personView(p){
+  let h=`<button class="btn sm" data-act="crew-back">‹ Crew</button><h1 style="margin-top:12px">${esc(p.name)}</h1><p class="small mute">Updated ${p.at?fday(p.at)+' '+new Date(p.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'—'}</p>`;
+  if(!p.cycles.length)return h+'<p class="mute">Nothing shared yet.</p>';
+  const cs=[...p.cycles].sort((a,b)=>(b.id===p.active)-(a.id===p.active));
+  cs.forEach((c,ci)=>{const days=allDays(c),dn=days.filter(([w,d])=>dayDone(c,w,d)).length,nx=nextDay(c),log=sessionLog([c]);
+    h+=`<div class="card"><h2>${esc(c.name)}</h2><div class="meter"><i style="width:${days.length?dn/days.length*100:0}%"></i></div><div class="small mute">${dn} of ${days.length} sessions${c.started?' · started '+fdate(parseDay(c.started),true):''}</div>
+<div class="chips" style="margin-top:8px">${Object.keys(c.maxes).map(k=>`<span class="chip">${esc(k)} <b>${fmt(c.maxes[k])}</b> ${c.unit}</span>`).join('')}</div>
+${nx?`<p class="small" style="margin:10px 0 0">Next up: <b>${esc(c.plan.weeks[nx[0]].label)} · ${esc(c.plan.weeks[nx[0]].days[nx[1]].label)}</b></p>`:'<p class="ok" style="margin:10px 0 0">Cycle complete</p>'}
+${log.length?`<ul class="log" style="margin-top:8px">${log.slice(0,8).map(r=>`<li><div><div class="ld">${r.t?fday(r.t):'—'}</div><b>${esc(r.label)}</b><div class="small mute">${r.top?esc(r.top.txt):''}</div>${r.note?`<div class="small">${esc(r.note)}</div>`:''}</div></li>`).join('')}</ul>`:''}
+<details data-keep="pv-${esc(p.uid)}-${ci}" ${keepOpen['pv-'+p.uid+'-'+ci]?'open':''}><summary class="small mute" style="padding:8px 0">Full schedule</summary>${c.plan.weeks.map((wk,w)=>`<h3 style="margin:12px 0 4px">${esc(wk.label)}</h3>${wk.days.map((dy,d)=>`<div class="day ${dayDone(c,w,d)?'done':''}"><div class="dh"><b>${esc(dy.label)}</b>${dayDone(c,w,d)?`<span class="tick">${dayDate(c,w,d)?fday(dayDate(c,w,d)):'Done'}</span>`:''}</div>${dayBody(c,w,d,false,true)}</div>`).join('')}`).join('')}</details></div>`});
+  return h;
+}
+function crewView(){
+  if(!CREW_OK)return`<h1>Crew</h1><p class="mute">Sharing progress with friends works in the home-screen app. Open <a href="${APP_URL}">${esc(APP_URL)}</a> on your phone.</p>`;
+  if(crew.sel){const p=crew.people.find(x=>x.uid===crew.sel);if(p)return personView(p);crew.sel=null}
+  const sh=shareCfg(),me=S.me&&S.me.name;
+  if(!me)return`<h1>Crew</h1><p class="mute">${S.followIntent?'Someone invited you to see their progress. ':''}Share your progress with the people you choose, and see theirs. Nothing is shared until you turn it on.</p>
+<label for="me-name">Your name</label><input id="me-name" maxlength="40" placeholder="What your crew calls you" autocomplete="nickname">
+<p class="small mute">People you share with see this name.</p><button class="btn pri" data-act="me-save">${S.followIntent?'Continue':'Save'}</button>`;
+  let h=`<h1>Crew</h1>${crew.err?`<p class="err">${esc(crew.err)}</p>`:''}`;
+  if(S.followIntent)h+=`<div class="banner"><p>Sending your request…</p></div>`;
+  crew.reqs.forEach(r=>{h+=`<div class="banner"><p><b>${esc(r.name)}</b> wants to see your progress.</p><div class="row"><button class="btn pri sm" data-act="req-allow" data-u="${esc(r.uid)}">Allow</button><button class="btn sm" data-act="req-deny" data-u="${esc(r.uid)}">Decline</button></div></div>`});
+  h+=`<h2 style="margin-top:18px">Your crew</h2>`;
+  const fol=(S.following||[]).filter(x=>!crew.people.some(p=>p.uid===x.uid));
+  h+=crew.people.length||fol.length?`<div class="card">${crew.people.map(personCard).join('')}${fol.map(x=>`<div class="person"><div><b>${esc(x.name)}</b><div class="small mute">${x.status==='pending'?'Waiting for them to tap Allow':"Isn't sharing with you right now"}</div></div><button class="btn sm" data-act="fol-del" data-u="${esc(x.uid)}">Remove</button></div>`).join('')}</div>`
+    :`<p class="mute">Nobody yet. When someone sends you their invite link, open it and they'll appear here once they allow you.</p>`;
+  h+=`<div class="row"><button class="btn sm" data-act="crew-refresh">${crew.loading?'Refreshing…':'Refresh'}</button>${crew.at?`<span class="small mute">Updated ${new Date(crew.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</span>`:''}</div>`;
+  h+=`<h2 style="margin-top:24px">Your sharing</h2><div class="card">
+<label class="sw" for="sh-on"><span><b>Share my progress</b><br><span class="small mute">${sh.on?(sh.viewers.length?`On · visible to ${sh.viewers.length} ${sh.viewers.length===1?'person':'people'}`:'On · nobody allowed yet'):'Off · nothing is shared'}</span></span><input type="checkbox" role="switch" id="sh-on" data-share="on" ${sh.on?'checked':''}></label>
+<label class="chk"><input type="checkbox" data-share="notes" ${sh.notes?'checked':''}>Include my session notes</label>
+<p class="small mute">Only people you allow can see your programs, sessions, sets and maxes. Turning sharing off deletes your shared copy right away.</p>
+<button class="btn pri" data-act="invite" style="width:100%">Invite someone</button>
+<p class="small mute">Sends a link. When they open it you'll get a request here to allow or decline.${sh.token?' <button class="btn sm" data-act="invite-new" style="margin-top:6px">Turn off old invite link</button>':''}</p>
+<h3 style="margin-top:14px">Who can see your progress</h3>
+${sh.viewers.length?sh.viewers.map(v=>`<div class="person"><span>${esc(v.name)}</span><button class="btn sm warn" data-act="viewer-del" data-u="${esc(v.uid)}">Remove</button></div>`).join(''):'<p class="small mute">Nobody yet.</p>'}</div>
+<p class="small mute">You're <b>${esc(me)}</b>. <button class="btn sm" data-act="me-rename">Change name</button></p>`;
+  return h;
+}
 /* undo, set sheet, long press */
 let undoSnap=null,toastT=0,sheetK=null,lpT=0,skipClick=false;
 function snap(){undoSnap=JSON.stringify(S)}
@@ -842,8 +986,16 @@ document.addEventListener('pointerdown',e=>{const d=e.target.closest('.dot');ski
 ['pointerup','pointercancel','scroll'].forEach(n=>document.addEventListener(n,()=>clearTimeout(lpT),true));
 document.addEventListener('contextmenu',e=>{if(e.target.closest('.dot'))e.preventDefault()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheetK)closeSheet();if(e.key==='Enter'&&sheetK&&e.target.closest('#sheet input')){e.preventDefault();$('[data-act="save-set"]').click()}});
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['train','programs','history','backup'].includes(h)&&h!==tab){tab=h;mode=null;render()}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['train','programs','history','crew','backup'].includes(h)&&h!==tab){tab=h;mode=null;render()}});
 
+if(location.hash.startsWith('#follow=')){const m=location.hash.slice(8).match(/^([\w-]{10,40})\.([\w-]{10,64})$/);tab='crew';history.replaceState(null,'','#crew');
+  if(m){S.followIntent={token:m[1],owner:m[2]};save()}else setTimeout(()=>toast("That invite link didn't come through whole. Ask for it again."),0)}
+if(CREW_OK&&S.me&&S.me.name){
+  if(S.followIntent)setTimeout(processFollow,0);
+  if(S.share&&S.share.pendingDel&&!S.share.on)fbInit().then(f=>f.F.deleteDoc(fdoc('shares',f.uid))).then(()=>{delete S.share.pendingDel;save()}).catch(()=>{});
+  if(S.share&&S.share.on)publish().catch(()=>{});
+  if((S.share&&S.share.on)||(S.following||[]).length||tab==='crew')loadCrew(true);
+}
 if(location.hash.startsWith('#prog=')){const code=location.hash.slice(6);tab='programs';history.replaceState(null,'','#programs');
   decodeProg(code).then(p=>{mode='import';draft=p;render();scrollTo(0,0)},()=>{render();toast("That program link didn't come through whole. Ask for it to be sent again.")})}
 render();
