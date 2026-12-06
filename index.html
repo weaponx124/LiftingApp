@@ -106,6 +106,14 @@ pre.help{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;backgro
 .hl{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.hl:first-child{border-top:0}.hl .new{font-size:12px;font-weight:600;color:#fff;background:var(--red);border-radius:6px;padding:1px 6px;height:fit-content;white-space:nowrap}
 .big{font-family:Oswald,sans-serif;font-weight:600;font-size:34px;line-height:1}
 .gbtn{display:flex;align-items:center;gap:10px;justify-content:center}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.tags span{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600}
+.about dt{font-weight:600;font-size:14px;margin-top:10px}.about dd{margin:2px 0 0;font-size:15px}
+.wkch{display:flex;align-items:flex-end;gap:4px;height:150px;margin-top:8px}.wkch>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.wkch i{display:block;width:100%;max-width:38px;background:var(--red);border-radius:5px 5px 0 0;min-height:3px}.wkch b{font-size:11px;font-weight:600;margin-bottom:3px;white-space:nowrap}.wkch span{font-size:11px;color:var(--mute);margin-top:4px}
+.pvwk{margin-top:18px}.pvwk h3{font-family:Oswald,sans-serif;font-size:20px;margin:0 0 6px;display:flex;justify-content:space-between;align-items:baseline}.pvwk h3 small{font:500 13px Inter,sans-serif;color:var(--mute)}
+.pvday{background:var(--panel);border-radius:12px;padding:10px 12px;margin:6px 0}.pvday>b{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}.pvday>b .tick{font-size:13px}
+.pvl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:5px 0;border-top:1px solid var(--line);font-size:15px}.pvl:first-of-type{border-top:0}
+.pvl .nm{font-weight:600}.pvl .gs{text-align:right;font-variant-numeric:tabular-nums}.pvl .gs em{font-style:normal;color:var(--mute);margin-left:6px}.pvl .gs strong{margin-left:6px}.pvl .nt{grid-column:1/-1;font-size:13px;color:var(--mute)}
 nav button{font-size:14px}
 .logged{font-size:13px;color:var(--mute);margin-top:6px}
 .hint{font-size:13px;color:var(--mute);margin:6px 0 0}
@@ -544,7 +552,7 @@ function trainView(){
     const nm=suggestMax(c);
     h+=`<section class="hero"><div class="kick">Cycle complete</div><h2>Nice work.</h2><p>${skipN?'Every session is done or skipped.':'Every session is checked off.'}${Object.keys(nm).length?' Based on your heaviest completed sets, your new maxes look like: '+Object.entries(nm).map(([k,v])=>`<b>${esc(k)} ${fmt(v)} ${c.unit}</b>`).join(', ')+'.':''}</p><button class="btn pri" data-act="rerun">Run it again with new maxes</button></section>`;
   }
-  h+=`<h2 style="margin-top:22px">Full schedule</h2>`;
+  h+=`<div class="dh" style="margin-top:22px"><h2 style="margin:0">Full schedule</h2><button class="btn sm" data-act="pv-cycle">Show my program</button></div>`;
   c.plan.weeks.forEach((wk,w)=>{const dn=wk.days.filter((_,d)=>dayDone(c,w,d)).length,sk=wk.days.filter((_,d)=>isSkipped(c,w,d)).length;const open=nx&&nx[0]===w;
     h+=`<details class="wk" data-keep="wk-${c.id}-${w}" ${(keepOpen['wk-'+c.id+'-'+w]??open)?'open':''}><summary>${esc(wk.label)}<span>${dn}/${wk.days.length} done${sk?` · ${sk} skipped`:''}</span></summary>${wk.days.map((dy,d)=>{const dd=dayDone(c,w,d),sd=isSkipped(c,w,d),isNx=nx&&nx[0]===w&&nx[1]===d,sv=sd&&c.skipped[w+'-'+d];
       const btns=dd?`<button class="btn sm" data-act="day" data-w="${w}" data-d="${d}">Undo</button>`:sd?`<button class="btn sm" data-act="unskip" data-w="${w}" data-d="${d}">Unskip</button>`:`${isNx?'':`<button class="btn sm" data-act="pin" data-w="${w}" data-d="${d}">Do next</button>`}<button class="btn sm" data-act="day" data-w="${w}" data-d="${d}">${dayStarted(c,w,d)?'Finish':'Mark done'}</button>`;
@@ -591,6 +599,7 @@ function startView(){
   return`<h1>Start a program</h1>
 <label for="s-prog">Program</label><select id="s-prog" data-d="prog">${allPrograms().map(x=>`<option value="${esc(x.id)}" ${x.id===p.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
 ${plan.desc.length?`<p class="small mute">${plan.desc.map(esc).join('<br>')}</p>`:''}
+<button class="btn sm" data-act="pv-draft">See the whole program</button>
 <div class="grid2">
 <div><label for="s-unit">Units</label><select id="s-unit" data-d="unit"><option value="lb" ${!kg?'selected':''}>lb</option><option value="kg" ${kg?'selected':''}>kg</option></select></div>
 <div><label for="s-start">Start date</label><input id="s-start" type="date" data-d="started" value="${esc(draft.started)}"></div>
@@ -607,10 +616,64 @@ ${plan.lifts.map(l=>`<div><label for="s-m-${esc(l)}">${esc(l)} 1RM (${draft.unit
 function programsView(){
   if(mode==='edit')return editView();
   if(mode==='import')return importView();
+  if(mode==='preview'&&pv)return previewView();
   return`<h1>Programs</h1><p class="mute">Programs are written in a short text format, so you can type in any program you run. Percentages turn into weights from the 1RMs you enter when you start one.</p>
 <button class="btn pri" data-act="new-prog">New program</button>
-${allPrograms().map(p=>{const pl=parse(p.text);return`<div class="card prog"><div><h3>${esc(p.name)}</h3><div class="small mute">${pl.weeks.length} weeks · ${pl.weeks.reduce((a,w)=>a+w.days.length,0)} sessions${pl.lifts.length?' · 1RMs: '+pl.lifts.map(esc).join(', '):''}${p.builtin?' · built in':''}</div></div>
-<div class="row"><button class="btn sm" data-act="use-prog" data-id="${esc(p.id)}">Start</button><button class="btn sm" data-act="${p.builtin?'dup-prog':'edit-prog'}" data-id="${esc(p.id)}">${p.builtin?'Copy':'Edit'}</button>${p.builtin?'':`<button class="btn sm" data-act="share-prog" data-id="${esc(p.id)}">Share</button>`}</div></div>`}).join('')}`;
+${allPrograms().map(p=>{const pl=parse(p.text),ab=aboutFor(p.id);return`<div class="card prog"><div><h3>${esc(p.name)}</h3>${ab?`<div class="small" style="margin:2px 0 4px">${esc(ab.goal)} · ${esc(ab.level)}</div>`:''}<div class="small mute">${pl.weeks.length} weeks · ${pl.weeks.reduce((a,w)=>a+w.days.length,0)} sessions${pl.lifts.length?' · 1RMs: '+pl.lifts.map(esc).join(', '):''}${p.builtin?' · built in':''}</div></div>
+<div class="row"><button class="btn sm pri" data-act="pv-prog" data-id="${esc(p.id)}">Preview</button><button class="btn sm" data-act="use-prog" data-id="${esc(p.id)}">Start</button><button class="btn sm" data-act="${p.builtin?'dup-prog':'edit-prog'}" data-id="${esc(p.id)}">${p.builtin?'Copy':'Edit'}</button>${p.builtin?'':`<button class="btn sm" data-act="share-prog" data-id="${esc(p.id)}">Share</button>`}</div></div>`}).join('')}`;
+}
+/* ---------- program preview ---------- */
+const ABOUT={
+ 'russian-squat':{level:'Intermediate',goal:'Squat peak',
+  what:'Squat three days a week. Weeks 1–3 stay at 80% while the sets get longer, from 6×2 up to 6×6. Weeks 4–6 get heavier with fewer reps, building to a new max attempt at 105% on the last day.',
+  good:'A stalled squat, if you can recover from squatting three times a week.',
+  watch:'Squat only. Keep bench and deadlift light while you run it. The 6×5 and 6×6 days are long grinds.'},
+ 'smolov-jr':{level:'Intermediate',goal:'Fast peak, one lift',
+  what:'A three-week peaking block for one lift (squat or bench), four days a week: 6×6 at 70%, 7×5 at 75%, 8×4 at 80% and 10×3 at 85%. Week 2 adds 10 lb to everything, week 3 adds 20 lb.',
+  good:'A quick jump on one lift in three weeks.',
+  watch:'High frequency and volume, hard on joints. Start from a conservative max, keep other training light, and don\'t run it back to back.'},
+ 'coan-phillipi-deadlift':{level:'Intermediate to advanced',goal:'Deadlift peak',
+  what:'One deadlift day a week for ten weeks: a heavy single or double, then speed pulls, then back work. Percentages run off a goal max you pick (5–10% over your current max), which you pull in week 10. Week 11 is a meet or max test.',
+  good:'Peaking the deadlift for a meet or a test day, with plenty of time to recover.',
+  watch:'Pick the goal max carefully: too high and the late weeks get brutal. Sessions are long because of the assistance work.'},
+ 'sheiko-37':{level:'Intermediate',goal:'All three lifts, technique',
+  what:'Russian-style volume for squat, bench and deadlift. Lots of sets of 3–5 reps at 70–85%, bench in every session, squat and deadlift twice a week, plus variations and assistance.',
+  good:'Building all three lifts with lots of practice at moderate weight.',
+  watch:'Long sessions, often 90 minutes or more, and little near-max work. Meant to be followed by another Sheiko block.'}};
+const aboutFor=id=>ABOUT[id&&id.startsWith('smolov-jr')?'smolov-jr':id];
+function planStats(pl){
+  const wk=pl.weeks.map(w=>{let reps=0,sets=0,top=0,sum=0;w.days.forEach(d=>d.items.forEach(it=>it.groups.forEach(g=>{if(g.pct==null)return;const r=g.sets*g.reps;reps+=r;sets+=g.sets;sum+=r*g.pct;if(g.pct>top)top=g.pct})));return{label:w.label,days:w.days.length,reps,sets,top,avg:reps?sum/reps:0}});
+  const dpw=[...new Set(wk.map(w=>w.days))].sort((a,b)=>a-b),main=[];
+  pl.weeks.forEach(w=>w.days.forEach(d=>d.items.forEach(it=>{const n=it.ref||it.name;if(it.groups.some(g=>g.pct!=null)&&!main.includes(n))main.push(n)})));
+  return{wk,dpw,main,sessions:wk.reduce((a,w)=>a+w.days,0),top:Math.max(0,...wk.map(w=>w.top))};
+}
+let pv=null;
+function openPreview(o){pv={back:tab,maxes:{},unit:S.cycles[0]?.unit||'lb',inc:S.cycles[0]?.inc||5,tm:100,...o};tab='programs';mode='preview';render();scrollTo(0,0)}
+function previewView(){
+  const cy=pv.cycleId&&S.cycles.find(c=>c.id===pv.cycleId),pl=cy?cy.plan:parse(pv.text),st=planStats(pl),ab=aboutFor(pv.progId);
+  const c=cy?{...cy}:{maxes:pv.maxes,unit:pv.unit,inc:pv.inc,tm:pv.tm,done:{}},hasW=pl.lifts.some(l=>+c.maxes[l]>0);
+  const maxR=Math.max(1,...st.wk.map(w=>w.reps)),saved=pv.progId&&findProg(pv.progId);
+  let h=`<button class="btn sm" data-act="pv-back">‹ Back</button><h1 style="margin-top:12px">${esc(pv.name)}</h1>
+<div class="tags"><span>${pl.weeks.length} week${pl.weeks.length===1?'':'s'}</span><span>${st.dpw.length===1?st.dpw[0]:st.dpw[0]+'–'+st.dpw[st.dpw.length-1]} day${st.dpw[st.dpw.length-1]===1?'':'s'} a week</span>${st.main.length?`<span>${st.main.map(esc).join(', ')}</span>`:''}${st.top?`<span>Up to ${fmt(st.top)}%</span>`:''}${ab?`<span>${esc(ab.level)}</span>`:''}</div>`;
+  if(cy)h+=`<p class="small mute">Your current cycle, with your weights${cy.tm&&+cy.tm!==100?` (training off ${fmt(+cy.tm)}% of your max)`:''}. Finished sessions are ticked.</p>`;
+  if(ab)h+=`<dl class="card about" style="margin-top:10px"><dt style="margin-top:0">What it is</dt><dd>${esc(ab.what)}</dd><dt>Good for</dt><dd>${esc(ab.good)}</dd><dt>Know before you start</dt><dd>${esc(ab.watch)}</dd></dl>`;
+  else if(pl.desc.length)h+=`<div class="card small">${pl.desc.map(esc).join('<br>')}</div>`;
+  if(ab&&pl.desc.length)h+=`<p class="small mute">${pl.desc.map(esc).join(' ')}</p>`;
+  if(st.wk.some(w=>w.reps))h+=`<h2 style="margin-top:20px">Week by week</h2><div class="card"><p class="small mute" style="margin:0">Bars are total reps on the main lifts each week. The number on top is the heaviest percentage that week.</p>
+<div class="wkch" role="img" aria-label="${esc(st.wk.map(w=>`${w.label}: ${w.reps} reps, up to ${fmt(w.top)}%`).join('; '))}">${st.wk.map((w,i)=>`<div><b>${w.top?fmt(w.top)+'%':''}</b><i style="height:${Math.round(w.reps/maxR*100)}%"></i><span>W${i+1}</span></div>`).join('')}</div>
+<table class="tbl" style="margin-top:10px"><tr><th>Week</th><th class="n">Days</th><th class="n">Reps</th><th class="n">Avg</th><th class="n">Top</th></tr>${st.wk.map(w=>`<tr><td>${esc(w.label)}</td><td class="n">${w.days}</td><td class="n">${w.reps}</td><td class="n">${w.avg?Math.round(w.avg)+'%':'—'}</td><td class="n">${w.top?fmt(w.top)+'%':'—'}</td></tr>`).join('')}</table></div>`;
+  if(!cy&&pl.lifts.length)h+=`<details class="card" data-keep="pvw" ${keepOpen.pvw||hasW?'open':''}><summary><b>See it with weights</b></summary><p class="small mute">Enter a 1RM and every set below shows the weight to load.</p><div class="grid2">
+${pl.lifts.map(l=>`<div><label for="pv-${esc(l)}">${esc(l)} 1RM (${pv.unit})</label><input id="pv-${esc(l)}" type="number" inputmode="decimal" data-pvmax="${esc(l)}" value="${esc(pv.maxes[l]??'')}"></div>`).join('')}
+<div><label for="pv-unit">Units</label><select id="pv-unit" data-pvunit><option ${pv.unit==='lb'?'selected':''}>lb</option><option ${pv.unit==='kg'?'selected':''}>kg</option></select></div></div></details>`;
+  h+=`<div class="row" style="margin-top:14px">${cy?'':`<button class="btn pri" data-act="pv-start">${saved?'Start this program':'Add and start'}</button>`}${!cy&&!saved?'<button class="btn" data-act="pv-add">Add to my programs</button>':''}<button class="btn" data-act="pv-share">Share</button></div>
+<h2 style="margin-top:22px">The program</h2>`;
+  pl.weeks.forEach((wk,w)=>{h+=`<section class="pvwk"><h3>${esc(wk.label)}<small>${st.wk[w].reps?st.wk[w].reps+' reps · up to '+fmt(st.wk[w].top)+'%':''}</small></h3>`;
+    wk.days.forEach((dy,d)=>{const dd=cy&&dayDone(cy,w,d),sk=cy&&isSkipped(cy,w,d);
+      h+=`<div class="pvday"><b>${esc(dy.label)}${dd?`<span class="tick">✓ ${dayDate(cy,w,d)?fday(dayDate(cy,w,d)):'Done'}</span>`:sk?'<span class="skipt">Skipped</span>':''}</b>${dy.items.map(it=>it.groups.map((g,j)=>{const wt=weightOf(c,it,g);
+        const pc=g.pct!=null?`${fmt(g.pct)}%${g.add?` ${g.add>0?'+':'−'}${fmt(Math.abs(g.add))}${g.addUnit||c.unit}`:''}`:g.rpe?'RPE '+esc(g.rpe):'';
+        return`<div class="pvl"><span class="nm">${j?'':esc(it.name)}</span><span class="gs">${g.sets}×${g.reps}${g.amrap?'+':''}${pc?`<em>${pc}</em>`:''}${wt!=null?`<strong>${fmt(wt)} ${c.unit}</strong>`:''}</span>${g.note?`<span class="nt">${esc(g.note)}</span>`:''}</div>`}).join('')).join('')}</div>`});
+    h+='</section>'});
+  return h;
 }
 /* ---------- program links ---------- */
 const APP_URL=location.hostname.endsWith('github.io')?location.origin+location.pathname:'https://weaponx124.github.io/LiftingApp/';
@@ -618,14 +681,15 @@ const b64u=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCha
 const unb64u=str=>{const s=atob(str.replace(/-/g,'+').replace(/_/g,'/'));const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b};
 async function pipe(bytes,stream){return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer())}
 async function encodeProg(p){
-  const raw=new TextEncoder().encode(JSON.stringify({n:p.name,t:p.text}));
+  const raw=new TextEncoder().encode(JSON.stringify({n:p.name,t:p.text,...(p.extra||{})}));
   try{if(window.CompressionStream)return'z'+b64u(await pipe(raw,new CompressionStream('deflate-raw')))}catch(e){}
   return'r'+b64u(raw);
 }
 async function decodeProg(code){
   let bytes=unb64u(code.slice(1));if(code[0]==='z')bytes=await pipe(bytes,new DecompressionStream('deflate-raw'));
   const o=JSON.parse(new TextDecoder().decode(bytes));if(!o||typeof o.n!=='string'||typeof o.t!=='string')throw new Error('bad');
-  return{name:o.n.slice(0,120),text:o.t.slice(0,200000)};
+  const m={};if(o.m&&typeof o.m==='object')Object.keys(o.m).slice(0,30).forEach(k=>{const v=+o.m[k];if(v>0&&v<5000)m[String(k).slice(0,40)]=v});
+  return{name:o.n.slice(0,120),text:o.t.slice(0,200000),maxes:m,unit:o.u==='kg'?'kg':'lb',tm:+o.tm>0&&+o.tm<=100?+o.tm:100,inc:+o.inc>0&&+o.inc<100?+o.inc:5,pid:typeof o.pid==='string'?o.pid.slice(0,60):''};
 }
 function importView(){
   const pl=parse(draft.text),same=allPrograms().find(p=>p.text.trim()===draft.text.trim());
@@ -833,6 +897,21 @@ document.addEventListener('click',e=>{
   else if(a==='new-cycle'){tab='train';mode='start';newDraft();render();scrollTo(0,0)}
   else if(a==='use-prog'){tab='train';mode='start';newDraft(t.dataset.id);render();scrollTo(0,0)}
   else if(a==='cancel'){mode=null;draft=null;render()}
+  else if(a==='pv-prog'){const p=findProg(t.dataset.id);openPreview({name:p.name,text:p.text,progId:p.id,maxes:latestMaxes()})}
+  else if(a==='pv-draft'){const p=findProg(draft.prog)||BUILTIN[0],d=draft;openPreview({name:p.name,text:p.text,progId:p.id,maxes:{...d.maxes},unit:d.unit,inc:+d.inc||5,tm:+d.tm||100,back:'train',keepDraft:d})}
+  else if(a==='pv-cycle'){const p=findProg(c.programId);openPreview({name:c.name,text:p?p.text:'',progId:p&&p.id,cycleId:c.id})}
+  else if(a==='pv-back'){const k=pv.keepDraft;tab=pv.back||'programs';mode=k?'start':null;if(k)draft=k;pv=null;render();scrollTo(0,0)}
+  else if(a==='pv-start'||a==='pv-add'){let p=pv.progId&&findProg(pv.progId);
+    if(!p){p=allPrograms().find(x=>x.text.trim()===pv.text.trim());if(!p){p={id:uid(),name:pv.name,text:pv.text};S.programs.push(p);save()}pv.progId=p.id}
+    if(a==='pv-add'){render();toast(`"${p.name}" added to your programs`);return}
+    const k=pv.keepDraft,m={...pv.maxes};tab='train';mode='start';if(k){draft=k}else{newDraft(p.id,Object.keys(m).length?m:undefined);draft.unit=pv.unit}pv=null;render();scrollTo(0,0)}
+  else if(a==='pv-share'){const cy=pv.cycleId&&S.cycles.find(x=>x.id===pv.cycleId),text=cy?(findProg(cy.programId)?.text||''):pv.text;
+    if(!text){toast("This cycle's program was deleted, so it can't be shared.");return}
+    const ms=cy?cy.maxes:pv.maxes,hasM=Object.values(ms).some(v=>+v>0),pid=pv.progId&&BUILTIN.some(b=>b.id===pv.progId)?pv.progId:'';
+    const extra={v:1,...(pid?{pid}:{}),...(hasM?{m:ms,u:cy?cy.unit:pv.unit,tm:cy?+cy.tm||100:pv.tm,inc:cy?+cy.inc||5:pv.inc}:{})};
+    encodeProg({name:pv.name,text,extra}).then(code=>{const url=APP_URL+'#view='+code;
+      const fallback=()=>navigator.clipboard.writeText(url).then(()=>toast('Link copied. Paste it in a text or email.'),()=>toast("Couldn't share or copy the link here."));
+      if(navigator.share)navigator.share({title:pv.name,text:hasM?`Here's what my ${pv.name} looks like, with my weights.`:`Here's what ${pv.name} looks like.`,url}).catch(err=>{if(!err||err.name!=='AbortError')fallback()});else fallback()})}
   else if(a==='create-cycle'){
     const p=findProg(draft.prog),plan=parse(p.text);
     if(plan.errors.length){$('#serr').textContent='This program has errors. Fix it on the Programs tab first.';return}
@@ -930,6 +1009,8 @@ document.addEventListener('change',e=>{
   else if(t.dataset.cset){const k=t.dataset.cset;if(k==='name'){if(t.value.trim())c.name=t.value.trim()}else{const v=parseFloat(t.value);if(v>=0)c[k]=v}save();render()}
   else if(t.dataset.d){draft[t.dataset.d]=t.value;render()}
   else if(t.dataset.dmax!=null){draft.maxes[t.dataset.dmax]=t.value;render()}
+  else if(t.dataset.pvmax!=null){const v=parseFloat(t.value);if(v>0)pv.maxes[t.dataset.pvmax]=v;else delete pv.maxes[t.dataset.pvmax];keepOpen.pvw=true;render()}
+  else if(t.dataset.pvunit!=null){pv.unit=t.value;pv.inc=t.value==='kg'?2.5:5;render()}
   else if(t.dataset.sex!=null){S.sex=t.value;save();render()}
   else if(t.id==='impf'&&t.files[0]){t.files[0].text().then(x=>{$('#imp').value=x})}
 });
@@ -1150,6 +1231,8 @@ if(CREW_OK&&S.me&&S.me.name){
   if(S.share&&S.share.on)publish().catch(()=>{});
   if((S.share&&S.share.on)||(S.following||[]).length||tab==='crew')loadCrew(true);
 }
+if(location.hash.startsWith('#view=')){const code=location.hash.slice(6);history.replaceState(null,'','#programs');
+  decodeProg(code).then(p=>{const same=findProg(p.pid)||allPrograms().find(x=>x.text.trim()===p.text.trim());openPreview({name:p.name,text:p.text,progId:same&&same.id,maxes:p.maxes,unit:p.unit,tm:p.tm,inc:p.inc,back:'programs',shared:true})},()=>{render();toast("That link didn't come through whole. Ask for it to be sent again.")})}
 if(location.hash.startsWith('#prog=')){const code=location.hash.slice(6);tab='programs';history.replaceState(null,'','#programs');
   decodeProg(code).then(p=>{mode='import';draft=p;render();scrollTo(0,0)},()=>{render();toast("That program link didn't come through whole. Ask for it to be sent again.")})}
 render();

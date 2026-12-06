@@ -15,6 +15,7 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - Every finished session shows its date (in History and the schedule). Tap a date to set or correct it.
 - Training max: "Train off (% of 1RM)" takes every percentage from, say, 90% of your max.
 - Program editor has "Repeat last week" and "Add a day" buttons.
+- Preview any program before you start it (Programs tab): what it is, who it suits, a week-by-week chart of volume and intensity, and every session laid out, with weights if you enter a 1RM. "Show my program" on the Training tab shows your current cycle the same way, and Share sends a link to that view.
 - Share a program you made: the Share button sends a link that opens Overload with the program ready to add.
 - Backup: "Save backup to Files…" opens the share sheet (iCloud Drive, Google Drive, email); "Copy backup" copies it as text. Restore from a pasted backup or a file.
 - A reminder to back up after a few sessions without one.
