@@ -18,6 +18,10 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - Share a program you made: the Share button sends a link that opens Overload with the program ready to add.
 - Backup: "Save backup to Files…" opens the share sheet (iCloud Drive, Google Drive, email); "Copy backup" copies it as text. Restore from a pasted backup or a file.
 - A reminder to back up after a few sessions without one.
+- Skip a session (with an optional reason) or tap "Do next" to train a later session first. Skipped sessions show dashed in the schedule and can be unskipped.
+- Calendar on the History tab: training days in red, skipped days outlined. Tap a day to see what you did.
+- Bodyweight log with a chart, and your DOTS score from your latest squat, bench and deadlift maxes.
+- Cloud backup: sign in with Google on the Backup tab and your log is backed up automatically after every change. Sign in on a new phone to restore it.
 - Works offline and can be added to your home screen. Data is stored on the device. Use the Backup tab to copy it out.
 
 ## Crew: sharing progress
@@ -25,8 +29,10 @@ A small phone-first web app for running percentage-based powerlifting programs.
 The Crew tab lets you share your progress with people you pick, and follow theirs.
 Nothing is shared until you turn on "Share my progress"; turning it off deletes the shared copy.
 "Invite someone" sends a link. When someone opens it you get an Allow / Decline request, and you can
-remove anyone later. Each phone gets an anonymous identity (no accounts); clearing the app's data
-creates a new one, so you'd reconnect.
+remove anyone later. Each phone gets an anonymous identity; clearing the app's data creates a new one,
+so you'd reconnect, unless you've signed in with Google (Backup tab), which keeps the same identity.
+The top of the tab shows highlights from the last three weeks: new bests, tested maxes and finished cycles.
+People you share with can react to your sessions (💪 🔥 👏 🏆); reactions show in your History log.
 
 Data lives in the `overload-f56fe` Firebase project (Firestore + anonymous auth). Security rules are
 in `firestore.rules`: paste them into Firebase console > Firestore Database > Rules and publish.

@@ -39,6 +39,31 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/invites/$(request.resource.data.token)).data.owner == owner;
     }
 
+    // Reactions. Someone the owner shares with can leave one emoji per session.
+    // The owner sees all of them; each reactor sees and removes only their own.
+    match /reactions/{owner}/items/{id} {
+      allow read: if signedIn()
+        && (request.auth.uid == owner || request.auth.uid == resource.data.by);
+      allow delete: if signedIn()
+        && (request.auth.uid == owner || request.auth.uid == resource.data.by);
+      allow create, update: if signedIn() && request.auth.uid != owner
+        && request.resource.data.by == request.auth.uid
+        && id.matches(request.auth.uid + '_.*')
+        && request.resource.data.keys().hasOnly(['by', 'name', 'emoji', 'cycle', 'key', 'at'])
+        && request.resource.data.emoji in ['💪', '🔥', '👏', '🏆']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40
+        && request.resource.data.cycle is string && request.resource.data.cycle.size() <= 20
+        && request.resource.data.key is string && request.resource.data.key.size() <= 12
+        && request.auth.uid in get(/databases/$(database)/documents/shares/$(owner)).data.viewers;
+    }
+
+    // Cloud backups. Each person reads and writes only their own, and only
+    // once signed in with Google (not as an anonymous user).
+    match /backups/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
     // Everything else is closed.
   }
 }
