@@ -4,7 +4,7 @@ A small phone-first web app for running percentage-based powerlifting programs.
 
 - Enter your 1RM and it works out every weight in the program, rounded to your plates.
 - Tap each set to check it off. The next session sits at the top, with the plates to load per side.
-- Built in: Russian Squat Routine, Smolov Jr (squat and bench). You can add any other program in a short text format (Programs tab).
+- Built in: Russian Squat Routine, Smolov Jr (squat and bench), Coan-Phillipi deadlift, Sheiko #37, 5/3/1 Boring But Big, Texas Method and a 4-week meet peak. You can add any other program in a short text format (Programs tab).
 - Change a 1RM part way through and every weight recalculates. Your checkmarks stay.
 - When you finish a cycle it suggests new maxes from your heaviest completed sets (for example the 105% single in the Russian routine).
 - History tab: a chart of each lift's max over time, every cycle you've run, and a dated log of finished sessions.
@@ -15,6 +15,9 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - Every finished session shows its date (in History and the schedule). Tap a date to set or correct it.
 - Training max: "Train off (% of 1RM)" takes every percentage from, say, 90% of your max.
 - Program editor has "Repeat last week" and "Add a day" buttons.
+- Rest timer: checking off a set starts a countdown (3 minutes by default, change it in Maxes & settings) with a buzz and beep when it's up. The screen stays on while it runs.
+- Goals: set a target max with an optional date. History shows how close you are and forecasts when you'll hit it from your recent maxes.
+- Export every set, tested max and bodyweight entry to a spreadsheet (CSV) from the Backup tab.
 - Preview any program before you start it (Programs tab): what it is, who it suits, a week-by-week chart of volume and intensity, and every session laid out, with weights if you enter a 1RM. "Show my program" on the Training tab shows your current cycle the same way, and Share sends a link to that view.
 - Share a program you made: the Share button sends a link that opens Overload with the program ready to add.
 - Backup: "Save backup to Files…" opens the share sheet (iCloud Drive, Google Drive, email); "Copy backup" copies it as text. Restore from a pasted backup or a file.
@@ -33,6 +36,7 @@ Nothing is shared until you turn on "Share my progress"; turning it off deletes 
 remove anyone later. Each phone gets an anonymous identity; clearing the app's data creates a new one,
 so you'd reconnect, unless you've signed in with Google (Backup tab), which keeps the same identity.
 The top of the tab shows highlights from the last three weeks: new bests, tested maxes and finished cycles.
+If you're running the same program as someone in your crew, their page shows you side by side.
 People you share with can react to your sessions (💪 🔥 👏 🏆); reactions show in your History log.
 
 Data lives in the `overload-f56fe` Firebase project (Firestore + anonymous auth). Security rules are
@@ -52,6 +56,7 @@ Rows: 4x10 @135
 - `5x5` is sets x reps. `1+` means as many reps as possible.
 - `@80%` is a percent of that lift's 1RM. `@135` with no `%` is a fixed weight.
 - `@70%+10lb` is a percent plus a fixed amount; lb and kg are converted to the units you train in.
+- A description line `# Train off: 90` makes the start screen default to a 90% training max for that program.
 - `[Squat]` makes a variation use the Squat 1RM.
 - Commas separate set groups for one lift. Anything after the weight is a note.
 - Lines starting with `#` before the first week are the program's description.
