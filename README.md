@@ -18,6 +18,9 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - Rest timer: checking off a set starts a countdown (3 minutes by default, change it in Maxes & settings) with a buzz and beep when it's up. The screen stays on while it runs.
 - Goals: set a target max with an optional date. History shows how close you are and forecasts when you'll hit it from your recent maxes.
 - Export every set, tested max and bodyweight entry to a spreadsheet (CSV) from the Backup tab.
+- Build a program: answer a few questions (goal, lifts, days a week, weeks, experience) and Overload writes a volume, strength or peaking block, with deloads and an optional max test week.
+- Records: your heaviest weight for 1 to 10 reps on every lift, with dates. Beating one shows a 🏆 the moment you check off the set.
+- Year in review: sessions, total weight lifted, records, max gains and your best month, with a shareable image.
 - Preview any program before you start it (Programs tab): what it is, who it suits, a week-by-week chart of volume and intensity, and every session laid out, with weights if you enter a 1RM. "Show my program" on the Training tab shows your current cycle the same way, and Share sends a link to that view.
 - Share a program you made: the Share button sends a link that opens Overload with the program ready to add.
 - Backup: "Save backup to Files…" opens the share sheet (iCloud Drive, Google Drive, email); "Copy backup" copies it as text. Restore from a pasted backup or a file.

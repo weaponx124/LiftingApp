@@ -221,3 +221,52 @@ test('works offline once loaded (service worker)', async () => {
   await p.context().setOffline(false);
   noErrors(p);
 });
+
+test('checking a heavier set than ever before shows a record', async () => {
+  const p = await env.phone();
+  await startProgram(p, 'russian-squat', { Squat: 405 });
+  await p.click('[data-tab="history"]');
+  await p.evaluate(() => document.querySelectorAll('details').forEach(d => d.open = true));
+  await p.fill('#t-lift', 'Squat'); await p.fill('#t-val', '300'); await p.click('[data-act="add-test"]'); // an older, lighter single
+  await p.click('[data-tab="train"]');
+  await p.locator('.hero .dot').first().click(); // 325 x 2
+  assert.match(await p.textContent('#toast'), /New record: 2 reps at 325 lb on Squat/);
+  await p.click('[data-tab="history"]');
+  assert.match(await p.locator('h2:has-text("Records") ~ details').first().innerText(), /325/);
+  noErrors(p);
+});
+
+test('program builder: build, preview and start', async () => {
+  const p = await env.phone();
+  await p.click('[data-tab="programs"]');
+  await p.click('[data-act="build"]');
+  await p.click('[data-act="b-set"][data-k="goal"][data-v="peak"]');
+  await p.click('[data-act="b-lift"][data-v="Deadlift"]'); // turn deadlift off
+  await p.click('[data-act="b-set"][data-k="weeks"][data-v="6"]');
+  await p.click('[data-act="b-go"]');
+  assert.match(await p.textContent('h1'), /^Peaking block · 6 weeks$/);
+  assert.equal(await p.locator('.wkch i').count(), 6);
+  await p.click('[data-act="pv-back"]');
+  assert.equal(await p.textContent('h1'), 'Build a program');
+  await p.click('[data-act="b-go"]');
+  await p.click('[data-act="pv-start"]');
+  assert.ok(await p.locator('[data-dmax="Squat"]').count());
+  assert.equal((await state(p)).programs.length, 1);
+  noErrors(p);
+});
+
+test('year in review shows totals and makes a share image', async () => {
+  const p = await env.phone();
+  await startProgram(p, 'russian-squat', { Squat: 405 });
+  await p.click('.hero [data-act="day"]');
+  await p.click('[data-tab="history"]');
+  await p.click('[data-act="year-open"]');
+  assert.match(await p.textContent('h1'), /in lifting/);
+  assert.match(await p.locator('.stats').first().innerText(), /1\s*sessions/);
+  await p.evaluate(() => { navigator.canShare = () => true; });
+  await p.click('[data-act="year-share"]');
+  await p.waitForFunction(() => window.__shared.length > 0, null, { timeout: 8000 });
+  const f = await p.evaluate(() => { const x = window.__shared[0].files[0]; return { name: x.name, type: x.type, big: x.size > 10000 }; });
+  assert.equal(f.type, 'image/png'); assert.ok(f.big); assert.match(f.name, /^overload-\d{4}\.png$/);
+  noErrors(p);
+});

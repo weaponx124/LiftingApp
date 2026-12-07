@@ -105,6 +105,7 @@ pre.help{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;backgro
 .rxs{font-size:14px;margin-top:4px}
 .hl{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.hl:first-child{border-top:0}.hl .new{font-size:12px;font-weight:600;color:#fff;background:var(--red);border-radius:6px;padding:1px 6px;height:fit-content;white-space:nowrap}
 .big{font-family:Oswald,sans-serif;font-weight:600;font-size:34px;line-height:1}
+.bq h3{margin:20px 0 8px}.seg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .gbtn{display:flex;align-items:center;gap:10px;justify-content:center}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.tags span{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600}
 .about dt{font-weight:600;font-size:14px;margin-top:10px}.about dd{margin:2px 0 0;font-size:15px}
@@ -799,8 +800,9 @@ function programsView(){
   if(mode==='edit')return editView();
   if(mode==='import')return importView();
   if(mode==='preview'&&pv)return previewView();
+  if(mode==='build'&&bld)return buildView();
   return`<h1>Programs</h1><p class="mute">Programs are written in a short text format, so you can type in any program you run. Percentages turn into weights from the 1RMs you enter when you start one.</p>
-<button class="btn pri" data-act="new-prog">New program</button>
+<div class="row"><button class="btn pri" data-act="build">Build a program</button><button class="btn" data-act="new-prog">Write your own</button></div>
 ${allPrograms().map(p=>{const pl=parse(p.text),ab=aboutFor(p.id);return`<div class="card prog"><div><h3>${esc(p.name)}</h3>${ab?`<div class="small" style="margin:2px 0 4px">${esc(ab.goal)} · ${esc(ab.level)}</div>`:''}<div class="small mute">${pl.weeks.length} weeks · ${pl.weeks.reduce((a,w)=>a+w.days.length,0)} sessions${pl.lifts.length?' · 1RMs: '+pl.lifts.map(esc).join(', '):''}${p.builtin?' · built in':''}</div></div>
 <div class="row"><button class="btn sm pri" data-act="pv-prog" data-id="${esc(p.id)}">Preview</button><button class="btn sm" data-act="use-prog" data-id="${esc(p.id)}">Start</button><button class="btn sm" data-act="${p.builtin?'dup-prog':'edit-prog'}" data-id="${esc(p.id)}">${p.builtin?'Copy':'Edit'}</button>${p.builtin?'':`<button class="btn sm" data-act="share-prog" data-id="${esc(p.id)}">Share</button>`}</div></div>`}).join('')}`;
 }
@@ -863,7 +865,7 @@ function previewView(){
   if(!cy&&pl.lifts.length)h+=`<details class="card" data-keep="pvw" ${keepOpen.pvw===false?'':'open'}><summary><b>See it with weights</b></summary><p class="small mute">Enter a 1RM and every set below shows the weight to load.</p><div class="grid2">
 ${pl.lifts.map(l=>`<div><label for="pv-${esc(l)}">${esc(l)} 1RM (${pv.unit})</label><input id="pv-${esc(l)}" type="number" inputmode="decimal" data-pvmax="${esc(l)}" value="${esc(pv.maxes[l]??'')}"></div>`).join('')}
 <div><label for="pv-unit">Units</label><select id="pv-unit" data-pvunit><option ${pv.unit==='lb'?'selected':''}>lb</option><option ${pv.unit==='kg'?'selected':''}>kg</option></select></div></div></details>`;
-  h+=`<div class="row" style="margin-top:14px">${cy?'':`<button class="btn pri" data-act="pv-start">${saved?'Start this program':'Add and start'}</button>`}${!cy&&!saved?'<button class="btn" data-act="pv-add">Add to my programs</button>':''}<button class="btn" data-act="pv-share">Share</button></div>
+  h+=`<div class="row" style="margin-top:14px">${cy?'':`<button class="btn pri" data-act="pv-start">${saved?'Start this program':'Add and start'}</button>`}${!cy&&!saved?'<button class="btn" data-act="pv-add">Add to my programs</button>':''}${pv.built&&!saved?'<button class="btn" data-act="pv-edit">Edit the text</button>':''}<button class="btn" data-act="pv-share">Share</button></div>
 <h2 style="margin-top:22px">The program</h2>`;
   pl.weeks.forEach((wk,w)=>{h+=`<section class="pvwk"><h3>${esc(wk.label)}<small>${st.wk[w].reps?st.wk[w].reps+' reps · up to '+fmt(st.wk[w].top)+'%':''}</small></h3>`;
     wk.days.forEach((dy,d)=>{const dd=cy&&dayDone(cy,w,d),sk=cy&&isSkipped(cy,w,d);
@@ -951,12 +953,15 @@ function sessionLog(cycles){
   return out.sort((a,b)=>(b.t||0)-(a.t||0)||b.n-a.n);
 }
 function historyView(){
+  if(mode==='year')return yearView();
   const series=maxSeries(),log=sessionLog(),finished=S.cycles.filter(c=>!nextDay(c)).length;
   CH=series.filter(s=>s.pts.length>1);const bws=bwSeries();if(bws.pts.length>1)CH.push(bws);
   if(!S.cycles.length&&!(S.tested||[]).length)return`<h1>History</h1><div class="empty"><p class="mute">Nothing logged yet. Start a program and check off a session, and it shows up here.</p><button class="btn pri" data-act="new-cycle">Start a program</button></div>`;
   let h=`<h1>History</h1><div class="stats"><div><b class="num">${log.length}</b><span>sessions done</span></div><div><b class="num">${finished}</b><span>cycles finished</span></div><div><b class="num">${S.cycles.length}</b><span>cycles started</span></div></div>`;
   const lifts=[...new Set([...S.cycles.flatMap(c=>Object.keys(c.maxes)),...(S.tested||[]).map(x=>x.lift)])],u=S.cycles[0]?.unit||'lb';
+  if(log.some(r=>r.t))h+=`<div class="card dh" style="align-items:center"><div><b>Your year in lifting</b><div class="small mute">Sessions, total weight, records and gains</div></div><button class="btn sm pri" data-act="year-open">View</button></div>`;
   h+=goalsHTML();
+  h+=recordsHTML();
   h+=calendarHTML(log);
   h+=bodyHTML();
   h+=`<h2 style="margin-top:20px">Max progress</h2>
@@ -982,6 +987,128 @@ ${i>=0?`<div class="fig" data-ch="${i}"><svg tabindex="0" role="img" aria-label=
   h+=`<h2 style="margin-top:24px">Recent sessions</h2>`;
   h+=log.length?`<p class="small mute">Tap a date to change it.</p><ul class="log card">${log.slice(0,60).map(r=>`<li><div><div class="ld">${dateEdit(r.c,r.w,r.d)}</div><b>${esc(r.label)}</b><div class="small mute">${esc(r.c.name)}${r.top?' · '+esc(r.top.txt):''}</div>${r.note?`<div class="small">${esc(r.note)}</div>`:''}${rxLine(r.c.id,r.w+'-'+r.d)}</div></li>`).join('')}</ul>`:`<p class="mute">No sessions checked off yet.</p>`;
   return h;
+}
+/* ---------- records ---------- */
+const dispUnit=()=>S.cycles[0]?.unit||'lb';
+function allSets(skipKey){
+  const u=dispUnit(),out=[];
+  S.cycles.forEach(c=>c.plan.weeks.forEach((wk,w)=>wk.days.forEach((dy,d)=>{let dt=null;
+    dy.items.forEach((it,i)=>it.groups.forEach((g,j)=>{for(let x=0;x<g.sets;x++){const k=`${w}-${d}-${i}-${j}-${x}`;if(!c.done[k]||(skipKey&&c.id===skipKey[0]&&k===skipKey[1]))continue;
+      const a=actual(c,it,g,k);if(!(a.wt>0)||!(a.reps>0))continue;if(dt===null)dt=dayDate(c,w,d)||(c.done[k]>1?c.done[k]:0);
+      out.push({lift:it.name,wt:Math.round(conv(a.wt,c.unit,u)*10)/10,reps:a.reps,t:dt,cycle:c.name})}}))})));
+  (S.tested||[]).forEach(x=>out.push({lift:x.lift,wt:Math.round(conv(+x.value,x.unit||u,u)*10)/10,reps:1,t:parseDay(x.date)+12*36e5,cycle:'Tested max'}));
+  return out;
+}
+// Best weight lifted for at least N reps, N = 1..10, per lift.
+function repRecords(skipKey){
+  const by={};allSets(skipKey).forEach(s=>{const L=s.lift.trim();if(!L)return;const r=by[L]=by[L]||{};
+    for(let n=1;n<=Math.min(10,s.reps);n++){const cur=r[n];if(!cur||s.wt>cur.wt||(s.wt===cur.wt&&s.t&&cur.t&&s.t<cur.t))r[n]={wt:s.wt,reps:s.reps,t:s.t,cycle:s.cycle}}});
+  return by;
+}
+function recordsHTML(){
+  const rec=repRecords(),u=dispUnit(),lifts=Object.keys(rec);if(!lifts.length)return'';
+  const last=L=>Math.max(0,...Object.values(rec[L]).map(r=>r.t||0)),main=['squat','bench','deadlift'];
+  lifts.sort((a,b)=>(main.indexOf(a.toLowerCase())+1||9)-(main.indexOf(b.toLowerCase())+1||9)||last(b)-last(a));
+  const fresh=Date.now()-14*864e5;
+  return`<h2 style="margin-top:20px">Records</h2><p class="small mute" style="margin-top:-4px">Your heaviest weight for each number of reps, from every set you've checked off and every tested max.</p>${lifts.map((L,i)=>{const r=rec[L],ns=Object.keys(r).map(Number).sort((a,b)=>a-b);
+    return`<details class="card" data-keep="rec-${esc(L)}" ${(keepOpen['rec-'+L]??i<3)?'open':''}><summary><b>${esc(L)}</b> <span class="small mute">· best single ${r[1]?fmt(r[1].wt)+' '+u:'—'}</span></summary>
+<table class="tbl" style="margin-top:8px"><tr><th>Reps</th><th class="n">Weight</th><th class="n">≈ 1RM</th><th class="n">When</th></tr>${ns.map(n=>{const x=r[n];return`<tr><td>${n}${x.t>fresh?' <span class="upnext">New</span>':''}</td><td class="n"><b>${fmt(x.wt)}</b> ${u}</td><td class="n">${n<=10?fmt(Math.round(e1rm(x.wt,n))):'—'}</td><td class="n small">${x.t?fdate(x.t,true):'—'}</td></tr>`}).join('')}</table></details>`}).join('')}`;
+}
+function prCheck(c,k){
+  try{const[w,d,i,j]=k.split('-').map(Number),it=c.plan.weeks[w].days[d].items[i],a=actual(c,it,c.plan.weeks[w].days[d].items[i].groups[j],k);
+    if(!(a.wt>0)||!(a.reps>0)||a.reps>10)return;const prev=repRecords([c.id,k])[it.name.trim()];if(!prev)return;
+    const u=dispUnit(),wt=conv(a.wt,c.unit,u),old=prev[a.reps];
+    if(!old||wt>old.wt+1e-9)toast(`🏆 New record: ${a.reps} rep${a.reps>1?'s':''} at ${fmt(Math.round(wt*10)/10)} ${u} on ${it.name}`)}catch(e){}
+}
+/* ---------- year in review ---------- */
+let yearSel=null;
+function yearData(y){
+  const u=dispUnit(),inY=t=>t&&new Date(t).getFullYear()===y,sets=allSets().filter(s=>inY(s.t)&&s.cycle!=='Tested max');
+  const log=sessionLog().filter(r=>inY(r.t)),months=Array(12).fill(0);log.forEach(r=>months[new Date(r.t).getMonth()]++);
+  const tonnage=sets.reduce((a,s)=>a+s.wt*s.reps,0),reps=sets.reduce((a,s)=>a+s.reps,0),byLift={};sets.forEach(s=>{byLift[s.lift]=(byLift[s.lift]||0)+1});
+  const top=Object.entries(byLift).sort((a,b)=>b[1]-a[1])[0];
+  // records set this year: rep records whose date falls in the year
+  const rec=repRecords();let prs=0;const prList=[];Object.entries(rec).forEach(([L,r])=>Object.entries(r).forEach(([n,x])=>{if(inY(x.t)&&x.reps==n){prs++;if(n<=5)prList.push({L,n:+n,wt:x.wt})}}));
+  // max gains: first vs last max point in the year per main lift
+  const gains=maxSeries().map(s=>{const p=s.pts.filter(q=>inY(q.t));if(p.length<2)return null;const g=Math.round(conv(p[p.length-1].value-p[0].value,s.unit,u));return g>0?{lift:s.lift,g}:null}).filter(Boolean).sort((a,b)=>b.g-a.g);
+  // longest run of consecutive weeks with a session
+  const wk=new Set(log.map(r=>Math.floor((r.t-new Date(y,0,1).getTime())/(7*864e5))));let best=0,run=0;for(let i=0;i<=53;i++){run=wk.has(i)?run+1:0;best=Math.max(best,run)}
+  const bm=months.indexOf(Math.max(...months)),progs=[...new Set(log.map(r=>r.c.name))];
+  return{y,u,sessions:log.length,sets:sets.length,reps,tonnage,top,prs,prList:prList.sort((a,b)=>a.n-b.n||b.wt-a.wt).slice(0,4),gains,streak:best,months,bestMonth:log.length?new Date(y,bm,1).toLocaleDateString(undefined,{month:'long'}):'',progs};
+}
+const bigNum=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+'M':n>=1e4?Math.round(n/1e3)+'k':fmt(Math.round(n));
+function yearView(){
+  const years=[...new Set(sessionLog().filter(r=>r.t).map(r=>new Date(r.t).getFullYear()))].sort((a,b)=>b-a);
+  if(!yearSel||!years.includes(yearSel))yearSel=years[0]||new Date().getFullYear();
+  const D=yearData(yearSel),mx=Math.max(1,...D.months);
+  let h=`<button class="btn sm" data-act="year-back">‹ History</button><h1 style="margin-top:12px">Your ${D.y} in lifting</h1>
+${years.length>1?`<div class="row">${years.map(y=>`<button class="btn sm" data-act="year-pick" data-y="${y}" aria-pressed="${y===D.y}" ${y===D.y?'style="border-color:var(--ink)"':''}>${y}</button>`).join('')}</div>`:''}`;
+  if(!D.sessions)return h+`<p class="mute">No sessions logged in ${D.y} yet.</p>`;
+  h+=`<div class="stats"><div><b class="num">${D.sessions}</b><span>sessions</span></div><div><b class="num">${bigNum(D.tonnage)}</b><span>${D.u} lifted</span></div><div><b class="num">${D.prs}</b><span>records set</span></div></div>
+<div class="stats"><div><b class="num">${bigNum(D.sets)}</b><span>sets</span></div><div><b class="num">${bigNum(D.reps)}</b><span>reps</span></div><div><b class="num">${D.streak}</b><span>week streak</span></div></div>
+<div class="card"><h3 style="margin-top:0">Sessions by month</h3><div class="wkch" style="height:120px">${D.months.map((n,i)=>`<div><b>${n||''}</b><i style="height:${Math.round(n/mx*100)}%"></i><span>${'JFMAMJJASOND'[i]}</span></div>`).join('')}</div>
+<p class="small" style="margin:10px 0 0">Best month: <b>${esc(D.bestMonth)}</b>${D.top?` · Most-trained lift: <b>${esc(D.top[0])}</b> (${D.top[1]} sets)`:''}</p></div>
+${D.gains.length?`<div class="card"><h3 style="margin-top:0">Max gains this year</h3>${D.gains.map(x=>`<div class="dh"><span>${esc(x.lift)}</span><b class="ok">+${fmt(x.g)} ${D.u}</b></div>`).join('')}</div>`:''}
+${D.progs.length?`<p class="small mute">Programs: ${D.progs.map(esc).join(', ')}</p>`:''}
+<div class="row" style="margin-top:14px"><button class="btn pri" data-act="year-share">Share as an image</button></div><p class="small" id="ymsg" role="status"></p>`;
+  return h;
+}
+async function yearImage(D){
+  await (document.fonts&&document.fonts.ready);
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  x.fillStyle='#15130f';x.fillRect(0,0,W,H);x.fillStyle='#d92d20';x.fillRect(0,0,W,14);
+  const T=(t,px,y,{c='#f4f1ea',w=600,f='Oswald',a='left',X=80}={})=>{x.font=`${w} ${px}px ${f}, sans-serif`;x.fillStyle=c;x.textAlign=a;x.fillText(t,X,y)};
+  T('OVER',44,110,{w:600});x.font='600 44px Oswald, sans-serif';const ow=x.measureText('OVER').width;T('LOAD',44,110,{c:'#d92d20',X:80+ow});
+  T(`MY ${D.y}`,120,250);T('IN LIFTING',120,370,{c:'#d92d20'});
+  const tile=(i,val,lab)=>{const col=i%2,row=Math.floor(i/2),X=80+col*470,Y=470+row*190;T(val,96,Y+90,{X});T(lab.toUpperCase(),30,Y+140,{X,w:500,f:'Inter',c:'#b9b3a8'})};
+  [[String(D.sessions),'sessions'],[bigNum(D.tonnage),D.u+' lifted'],[String(D.prs),'records set'],[String(D.streak),'week streak']].forEach((t,i)=>tile(i,t[0],t[1]));
+  let y=920;if(D.gains.length){T('MAX GAINS',30,y,{w:600,f:'Inter',c:'#b9b3a8'});y+=60;D.gains.slice(0,3).forEach(g=>{T(g.lift,48,y,{w:500,f:'Inter'});T('+'+fmt(g.g)+' '+D.u,48,y,{a:'right',X:W-80,c:'#5bd18b'});y+=66})}
+  else if(D.top){T('MOST-TRAINED LIFT',30,y,{w:600,f:'Inter',c:'#b9b3a8'});T(D.top[0],56,y+70,{w:500,f:'Inter'})}
+  T(`Best month: ${D.bestMonth}`,32,H-80,{w:500,f:'Inter',c:'#b9b3a8'});
+  return new Promise(r=>cv.toBlob(r,'image/png'));
+}
+/* ---------- program builder ---------- */
+let bld=null;
+const BLD_DEF={lifts:['Squat','Bench','Deadlift'],days:4,weeks:8,goal:'strength',level:'int',acc:true,test:true};
+const rnd25=v=>Math.round(v/2.5)*2.5;
+const ACC={Squat:['Walking lunge: 3x10','Leg curl: 3x12'],Bench:['Dumbbell row: 3x10','Dips: 3x10'],Deadlift:['Back extension: 3x12','Hanging leg raise: 3x10'],Press:['Chin-ups: 3x8','Lateral raise: 3x15']};
+function genProgram(b){
+  const L=b.lifts.length?b.lifts:['Squat'],D=+b.days,N=+b.weeks,goal=b.goal,lv=b.level;
+  // Lift slots per day: two lifts a day (three if few days and many lifts), deadlift at most twice a week.
+  const per=Math.max(1,Math.min(L.length,D<=2&&L.length>2?3:2)),days=Array.from({length:D},()=>[]),count={};let k=0;
+  for(let d=0;d<D;d++){let tries=0;while(days[d].length<per&&tries<L.length*2){const l=L[k%L.length];k++;tries++;if(days[d].includes(l))continue;if(l==='Deadlift'&&(count[l]||0)>=2)continue;days[d].push(l);count[l]=(count[l]||0)+1}}
+  const seen={};days.forEach(dl=>dl.forEach(l=>{seen[l]=(seen[l]||0)+1}));
+  // which weeks are deloads / test
+  const test=b.test&&goal!=='volume'&&N>=3,types=[];for(let w=0;w<N;w++)types.push('load');
+  if(test)types[N-1]='test';
+  if(N>=6)for(let w=3;w<N-1;w+=4)if(types[w]==='load'&&w!==N-2)types[w]='deload';
+  const load=types.map((t,i)=>t==='load'?i:-1).filter(i=>i>=0),n=load.length,baseSets={beg:3,int:4,adv:5}[lv]||4;
+  const scheme=(t)=>goal==='volume'?{pct:65+10*t,reps:Math.round(10-4*t),sets:baseSets+1}:goal==='peak'?{pct:80+15*t,reps:t<.4?3:t<.8?2:1,sets:Math.max(3,baseSets-(t>.6?1:0))}:{pct:72+16*t,reps:5-Math.round(2*t),sets:baseSets+1};
+  const titles={volume:'Volume block',strength:'Strength block',peak:'Peaking block'};
+  let txt=`# ${titles[goal]} built by Overload: ${N} weeks, ${D} day${D>1?'s':''} a week for ${L.join(', ').toLowerCase()}.
+# ${goal==='volume'?'Lots of sets of 6 to 10 reps at moderate weight. The weight climbs each week while the reps come down.':goal==='peak'?'Heavy triples become doubles and then singles as the weight climbs to 95%.':'Sets of 5 climb to sets of 3 as the weight goes up each week.'}${Object.values(seen).some(v=>v>1)?' A lift trained twice a week has a lighter second day.':''}
+${types.includes('deload')?'# Deload weeks are lighter on purpose: rest up for the next push.\n':''}${test?'# The last week tests your new max. Take the singles only if the one before moved well.\n':''}# Percentages are of your current 1RM.`;
+  types.forEach((type,w)=>{txt+=`\nWeek ${w+1}${type==='deload'?' (deload)':type==='test'?' (max test)':''}`;
+    if(type==='test'){L.forEach((l,i)=>{txt+=`\nDay ${i+1}\n${l}: 1x3 @80%, 1x1 @90% opener, 1x1 @95%, 1x1 @100% new max attempt`});return}
+    const li=load.indexOf(w),t=n>1?li/(n-1):1,sc=scheme(t),hit={};
+    days.forEach((dl,d)=>{txt+=`\nDay ${d+1}`;dl.forEach(l=>{const nth=hit[l]=(hit[l]||0)+1;
+      if(type==='deload'){txt+=`\n${l}: 3x5 @60%`;return}
+      const light=nth>1,pct=rnd25(sc.pct-(light?10:0)),sets=Math.max(2,sc.sets-(light?1:0)),reps=goal==='peak'&&light?Math.max(2,sc.reps+1):sc.reps;
+      txt+=`\n${l}: ${sets}x${reps} @${pct}%${light?' lighter day':''}`});
+      if(b.acc&&type!=='deload')dl.slice(0,2).forEach(l=>{const a=ACC[l];if(a)txt+=`\n${a[(w+d)%a.length]}`})})});
+  return{name:`${titles[goal]} · ${N} weeks`,text:txt};
+}
+function buildView(){
+  const b=bld,chk=(k,v)=>b[k]===v?'aria-pressed="true"':'aria-pressed="false"',opt=(k,v,lab)=>`<button class="btn sm seg" data-act="b-set" data-k="${k}" data-v="${v}" ${chk(k,String(v))}>${lab}</button>`;
+  return`<button class="btn sm" data-act="cancel">‹ Programs</button><h1 style="margin-top:12px">Build a program</h1><p class="mute">Answer a few questions and Overload writes a program for you. You can preview it, tweak the text, and start it.</p>
+<div class="card bq"><h3 style="margin-top:0">What do you want?</h3><div class="row">${opt('goal','volume','Build muscle and work capacity')}${opt('goal','strength','Get stronger')}${opt('goal','peak','Peak for a max')}</div>
+<h3>Which lifts?</h3><div class="row">${['Squat','Bench','Deadlift','Press'].map(l=>`<button class="btn sm seg" data-act="b-lift" data-v="${l}" aria-pressed="${b.lifts.includes(l)}">${l}</button>`).join('')}</div>
+<h3>Days a week</h3><div class="row">${[2,3,4,5].map(n=>opt('days',n,n)).join('')}</div>
+<h3>How many weeks?</h3><div class="row">${[4,6,8,10,12].map(n=>opt('weeks',n,n)).join('')}</div>
+<h3>Experience</h3><div class="row">${opt('level','beg','Under 1 year')}${opt('level','int','1–3 years')}${opt('level','adv','3+ years')}</div>
+<label class="row" style="margin-top:14px;gap:10px;align-items:center"><input type="checkbox" data-bc="acc" ${b.acc?'checked':''} style="width:22px;height:22px"> Add accessory exercises</label>
+${b.goal!=='volume'?`<label class="row" style="margin-top:6px;gap:10px;align-items:center"><input type="checkbox" data-bc="test" ${b.test?'checked':''} style="width:22px;height:22px"> Finish with a max test week</label>`:''}</div>
+<p class="err" id="berr"></p><div class="row"><button class="btn pri" data-act="b-go">Build it</button></div>`;
 }
 /* ---------- goals ---------- */
 function goalInfo(g){
@@ -1129,7 +1256,7 @@ document.addEventListener('click',e=>{
   if(a!=='undo'&&undoSnap){undoSnap=null;$('#toast').hidden=true}
   if(a==='set'){if(skipClick){skipClick=false;return}const k=t.dataset.k,[w,d,i,j]=k.split('-').map(Number),g=c.plan.weeks[w].days[d].items[i].groups[j];
     if(g.amrap){openSheet(k);return}
-    if(c.done[k]){delete c.done[k];if(c.log)delete c.log[k]}else{c.done[k]=Date.now();if(c.skipped)delete c.skipped[w+'-'+d];if(!dayDone(c,w,d))startRest(restFor(c));else stopRest()}save();render()}
+    if(c.done[k]){delete c.done[k];if(c.log)delete c.log[k]}else{c.done[k]=Date.now();if(c.skipped)delete c.skipped[w+'-'+d];if(!dayDone(c,w,d))startRest(restFor(c));else stopRest()}save();render();if(c.done[k])prCheck(c,k)}
   else if(a==='day'){const w=+t.dataset.w,d=+t.dataset.d,k=dayKeys(c,w,d),all=dayDone(c,w,d);const now=Date.now();snap();
     k.forEach(x=>{if(all){delete c.done[x];if(c.log)delete c.log[x]}else c.done[x]=c.done[x]||now});save();render();
     toast(`${c.plan.weeks[w].label} · ${c.plan.weeks[w].days[d].label} ${all?'unchecked':'marked done'}`)}
@@ -1137,7 +1264,7 @@ document.addEventListener('click',e=>{
   else if(a==='save-set'){const k=sheetK,[w,d,i,j]=k.split('-').map(Number),it=c.plan.weeks[w].days[d].items[i],g=it.groups[j],p=weightOf(c,it,g);
     const r=parseInt($('#ss-reps').value,10),wv=parseFloat($('#ss-wt').value);if(!(r>=0)){$('#ss-err').textContent='Enter the reps you did (0 for a missed set).';return}
     c.log=c.log||{};const sheetNew=!c.done[k];c.done[k]=c.done[k]||Date.now();const wt=isNaN(wv)?p:wv;
-    if(!g.amrap&&r===g.reps&&wt===p)delete c.log[k];else c.log[k]={reps:r,wt};closeSheet();save();render();if(sheetNew){if(!dayDone(c,w,d))startRest(restFor(c));else stopRest()}}
+    if(!g.amrap&&r===g.reps&&wt===p)delete c.log[k];else c.log[k]={reps:r,wt};closeSheet();save();render();if(sheetNew){if(!dayDone(c,w,d))startRest(restFor(c));else stopRest()}prCheck(c,k)}
   else if(a==='clear-set'){delete c.done[sheetK];if(c.log)delete c.log[sheetK];closeSheet();save();render()}
   else if(a==='close-sheet'){if(skipClick){skipClick=false;return}closeSheet()}
   else if(a==='take-max'){snap();c.maxes[t.dataset.l]=+t.dataset.v;save();render();toast(`${t.dataset.l} max updated to ${t.dataset.v} ${c.unit}`)}
@@ -1163,7 +1290,7 @@ document.addEventListener('click',e=>{
   else if(a==='pv-prog'){const p=findProg(t.dataset.id);openPreview({name:p.name,text:p.text,progId:p.id,maxes:latestMaxes()})}
   else if(a==='pv-draft'){const p=findProg(draft.prog)||BUILTIN[0],d=draft;openPreview({name:p.name,text:p.text,progId:p.id,maxes:{...d.maxes},unit:d.unit,inc:+d.inc||5,tm:+d.tm||100,back:'train',keepDraft:d})}
   else if(a==='pv-cycle'){const p=findProg(c.programId);openPreview({name:c.name,text:p?p.text:'',progId:p&&p.id,cycleId:c.id})}
-  else if(a==='pv-back'){const k=pv.keepDraft;tab=pv.back||'programs';mode=k?'start':null;if(k)draft=k;pv=null;render();scrollTo(0,0)}
+  else if(a==='pv-back'){const k=pv.keepDraft;tab=pv.back||'programs';mode=k?'start':(pv.backMode||null);if(k)draft=k;pv=null;render();scrollTo(0,0)}
   else if(a==='pv-start'||a==='pv-add'){let p=pv.progId&&findProg(pv.progId);
     if(!p){p=allPrograms().find(x=>x.text.trim()===pv.text.trim());if(!p){p={id:uid(),name:pv.name,text:pv.text};S.programs.push(p);save()}pv.progId=p.id}
     if(a==='pv-add'){render();toast(`"${p.name}" added to your programs`);return}
@@ -1196,6 +1323,18 @@ document.addEventListener('click',e=>{
     const i=S.programs.findIndex(p=>p.id===draft.id),rec={id:draft.id,name:draft.name.trim(),text:draft.text};
     i>=0?S.programs[i]=rec:S.programs.push(rec);mode=null;draft=null;save();render();
   }
+  else if(a==='build'){bld=bld||JSON.parse(JSON.stringify(BLD_DEF));mode='build';render();scrollTo(0,0)}
+  else if(a==='b-set'){const k=t.dataset.k;bld[k]=isNaN(+t.dataset.v)?t.dataset.v:+t.dataset.v;render()}
+  else if(a==='b-lift'){const l=t.dataset.v;bld.lifts=bld.lifts.includes(l)?bld.lifts.filter(x=>x!==l):[...bld.lifts,l];render()}
+  else if(a==='b-go'){if(!bld.lifts.length){$('#berr').textContent='Pick at least one lift.';return}const g=genProgram(bld);openPreview({name:g.name,text:g.text,back:'programs',backMode:'build',built:true,maxes:latestMaxes()})}
+  else if(a==='pv-edit'){const t2={id:uid(),name:pv.name,text:pv.text};pv=null;mode='edit';draft=t2;render();scrollTo(0,0)}
+  else if(a==='year-open'){mode='year';yearSel=null;render();scrollTo(0,0)}
+  else if(a==='year-back'){mode=null;render();scrollTo(0,0)}
+  else if(a==='year-pick'){yearSel=+t.dataset.y;render()}
+  else if(a==='year-share'){const D=yearData(yearSel),msg=m=>{const e=$('#ymsg');if(e)e.textContent=m};msg('Making your image…');
+    yearImage(D).then(async blob=>{const name=`overload-${D.y}.png`,f=new File([blob],name,{type:'image/png'});
+      try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:`My ${D.y} in lifting`});msg('');return}}catch(e){if(e&&e.name==='AbortError'){msg('');return}}
+      const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);msg(`Saved ${name} to your Downloads.`)}).catch(()=>msg("Couldn't make the image here."))}
   else if(a==='goal-add'){const lift=$('#g-lift').value.trim(),v=parseFloat($('#g-val').value),by=$('#g-by').value;
     if(!lift||!(v>0)){$('#gerr').textContent='Enter a lift and a target.';return}
     const g={id:uid(),lift,value:v,unit:S.cycles[0]?.unit||'lb',by:by||'',created:Date.now()};g.from=Math.round(goalInfo(g).cur?.v||0);
@@ -1283,6 +1422,7 @@ document.addEventListener('change',e=>{
   else if(t.dataset.dmax!=null){draft.maxes[t.dataset.dmax]=t.value;render()}
   else if(t.dataset.pvmax!=null){const v=parseFloat(t.value);if(v>0)pv.maxes[t.dataset.pvmax]=v;else delete pv.maxes[t.dataset.pvmax];keepOpen.pvw=true;render()}
   else if(t.dataset.pvunit!=null){pv.unit=t.value;pv.inc=t.value==='kg'?2.5:5;render()}
+  else if(t.dataset.bc){bld[t.dataset.bc]=t.checked;render()}
   else if(t.dataset.sex!=null){S.sex=t.value;save();render()}
   else if(t.id==='impf'&&t.files[0]){t.files[0].text().then(x=>{$('#imp').value=x})}
 });
@@ -1531,7 +1671,7 @@ if(location.hash.startsWith('#view=')){const code=location.hash.slice(6);history
 if(location.hash.startsWith('#prog=')){const code=location.hash.slice(6);tab='programs';history.replaceState(null,'','#programs');
   decodeProg(code).then(p=>{mode='import';draft=p;render();scrollTo(0,0)},()=>{render();toast("That program link didn't come through whole. Ask for it to be sent again.")})}
 // Test hook: only when the page is opened with ?test (used by the tests/ folder).
-if(/[?&]test\b/.test(location.search))window.__t={get S(){return S},set S(v){S=v},BUILTIN,parse,weightOf,dots,e1rm,csvText,encodeProg,decodeProg,planStats,goalInfo,nextDay,isSkipped,allDays,dayDone,latestMaxes,findProg,restFor,KEY};
+if(/[?&]test\b/.test(location.search))window.__t={get S(){return S},set S(v){S=v},BUILTIN,parse,weightOf,dots,e1rm,csvText,encodeProg,decodeProg,planStats,goalInfo,repRecords,yearData,genProgram,nextDay,isSkipped,allDays,dayDone,latestMaxes,findProg,restFor,KEY};
 render();
 connect();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){try{

@@ -119,3 +119,60 @@ test('program stats for the preview chart', async () => {
   assert.equal(st.top, 105);
   assert.equal(st.wk[0].reps, 6 * 2 + 6 * 3 + 6 * 2);
 });
+
+test('program builder: every combination produces a valid program', async () => {
+  const r = await run(() => {
+    const { genProgram, parse } = window.__t, bad = [], lifts = [['Squat'], ['Bench'], ['Squat', 'Bench'], ['Squat', 'Bench', 'Deadlift'], ['Squat', 'Bench', 'Deadlift', 'Press']];
+    let n = 0;
+    for (const goal of ['volume', 'strength', 'peak']) for (const L of lifts) for (const days of [2, 3, 4, 5]) for (const weeks of [4, 6, 8, 10, 12]) for (const level of ['beg', 'int', 'adv']) for (const acc of [true, false]) for (const test of [true, false]) {
+      const g = genProgram({ goal, lifts: L, days, weeks, level, acc, test }), p = parse(g.text); n++;
+      const deadlifts = p.weeks[0].days.flatMap(d => d.items).filter(i => i.name === 'Deadlift').length;
+      const ok = !p.errors.length && p.weeks.length === weeks && p.lifts.length === L.length && deadlifts <= 2 && p.weeks.every(w => w.days.length > 0 && w.days.every(d => d.items.length > 0))
+        && p.weeks.every(w => w.days.every(d => new Set(d.items.map(i => i.name)).size === d.items.length));
+      if (!ok) bad.push({ goal, L, days, weeks, level, acc, test, errors: p.errors.slice(0, 2), weeks2: p.weeks.length });
+    }
+    return { n, bad: bad.slice(0, 3) };
+  });
+  assert.ok(r.n > 1000);
+  assert.deepEqual(r.bad, []);
+});
+
+test('program builder: intensity climbs, deloads and a max test week', async () => {
+  const w = await run(() => {
+    const { genProgram, parse } = window.__t, p = parse(genProgram({ goal: 'strength', lifts: ['Squat', 'Bench'], days: 3, weeks: 8, level: 'int', acc: false, test: true }).text);
+    return p.weeks.map(w => ({ label: w.label, top: Math.max(...w.days.flatMap(d => d.items.flatMap(i => i.groups.map(g => g.pct || 0)))) }));
+  });
+  assert.equal(w[3].label, 'Week 4 (deload)');
+  assert.equal(w[3].top, 60);
+  assert.equal(w[7].label, 'Week 8 (max test)');
+  assert.equal(w[7].top, 100);
+  assert.ok(w[0].top < w[6].top, 'weight climbs through the block');
+});
+
+test('rep records: best weight for at least N reps, tested maxes count as singles', async () => {
+  const r = await run(() => {
+    const t = window.__t;
+    t.S = { v: 1, programs: [], tested: [{ lift: 'Squat', value: 430, unit: 'lb', date: '2026-05-01' }], cycles: [{ id: 'c1', name: 'Test', unit: 'lb', inc: 5, tm: 100, maxes: { Squat: 400 }, started: '2026-04-01',
+      plan: t.parse('Week 1\nDay 1\nSquat: 1x5 @80%, 1x3 @85%'), done: { '0-0-0-0-0': Date.parse('2026-04-02'), '0-0-0-1-0': Date.parse('2026-04-02') }, log: { '0-0-0-1-0': { reps: 4, wt: 345 } } }] };
+    return t.repRecords().Squat;
+  });
+  assert.equal(r[1].wt, 430);  // tested max
+  assert.equal(r[3].wt, 345);  // the logged 4-rep set also counts for 3 reps
+  assert.equal(r[4].wt, 345);
+  assert.equal(r[5].wt, 320);  // 80% of 400
+  assert.equal(r[6], undefined);
+});
+
+test('year in review totals', async () => {
+  const d = await run(() => {
+    const t = window.__t;
+    t.S = { v: 1, programs: [], tested: [], cycles: [{ id: 'c1', name: 'Test', unit: 'lb', inc: 5, tm: 100, maxes: { Squat: 400 }, started: '2025-12-20',
+      plan: t.parse('Week 1\nDay 1\nSquat: 2x5 @75%\nDay 2\nSquat: 1x5 @75%'), done: { '0-0-0-0-0': Date.parse('2026-01-05T12:00'), '0-0-0-0-1': Date.parse('2026-01-05T12:00'), '0-1-0-0-0': Date.parse('2025-12-29T12:00') }, log: {} }] };
+    return t.yearData(2026);
+  });
+  assert.equal(d.sessions, 1);
+  assert.equal(d.sets, 2);
+  assert.equal(d.reps, 10);
+  assert.equal(d.tonnage, 3000);
+  assert.equal(d.months[0], 1);
+});
