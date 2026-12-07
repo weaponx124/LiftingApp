@@ -4,7 +4,7 @@ A small phone-first web app for running percentage-based powerlifting programs.
 
 - Enter your 1RM and it works out every weight in the program, rounded to your plates.
 - Tap each set to check it off. The next session sits at the top, with the plates to load per side.
-- Built in: Russian Squat Routine, Smolov Jr (squat and bench), Coan-Phillipi deadlift, Sheiko #37, 5/3/1 Boring But Big, Texas Method and a 4-week meet peak. You can add any other program in a short text format (Programs tab).
+- Built in: Russian Squat Routine, Smolov Jr (squat and bench), Coan-Phillipi deadlift, Sheiko #37, 5/3/1 Boring But Big, Texas Method, Candito 6 Week Strength and a 4-week meet peak. You can add any other program in a short text format (Programs tab).
 - Change a 1RM part way through and every weight recalculates. Your checkmarks stay.
 - When you finish a cycle it suggests new maxes from your heaviest completed sets (for example the 105% single in the Russian routine).
 - History tab: a chart of each lift's max over time, every cycle you've run, and a dated log of finished sessions.
