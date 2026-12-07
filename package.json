@@ -1,0 +1,11 @@
+{
+  "name": "overload",
+  "private": true,
+  "description": "Overload powerlifting tracker. The app itself is index.html; this file only runs the tests.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

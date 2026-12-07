@@ -61,6 +61,23 @@ Rows: 4x10 @135
 - Commas separate set groups for one lift. Anything after the weight is a note.
 - Lines starting with `#` before the first week are the program's description.
 
+## Tests
+
+The `tests/` folder checks the app automatically. They run on GitHub after every push (the Actions tab shows the result),
+and you can run them yourself with Node 22:
+
+```
+npm install
+npx playwright install chromium
+npm test
+```
+
+- `tests/logic.test.js` covers program parsing, weight maths (training max, rounding, lb/kg), estimated maxes, DOTS and share links. It also checks that every built-in program loads without errors.
+- `tests/app.test.js` uses the app like a person on a phone. It covers starting a program, checking off sets, the rest timer, logging reps, skip and "Do next", undo, previews, share links, history, goals, CSV export, backup and restore, and working offline.
+
+The tests open the page with `?test` in the address. That makes the app expose its functions to the tests and does nothing else.
+Crew and Google sign-in talk to the real Firebase project, so they aren't part of this suite.
+
 ## Updating the live app
 
 The live site at https://weaponx124.github.io/LiftingApp/ is served from the `main` branch. Merge or push changes to `main` and phones pick them up on the second launch after the update.

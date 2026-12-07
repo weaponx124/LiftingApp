@@ -860,7 +860,7 @@ function previewView(){
   if(st.wk.some(w=>w.reps))h+=`<h2 style="margin-top:20px">Week by week</h2><div class="card"><p class="small mute" style="margin:0">Bars are total reps on the main lifts each week. The number on top is the heaviest percentage that week.</p>
 <div class="wkch" role="img" aria-label="${esc(st.wk.map(w=>`${w.label}: ${w.reps} reps, up to ${fmt(w.top)}%`).join('; '))}">${st.wk.map((w,i)=>`<div><b>${w.top?fmt(w.top)+'%':''}</b><i style="height:${Math.round(w.reps/maxR*100)}%"></i><span>W${i+1}</span></div>`).join('')}</div>
 <table class="tbl" style="margin-top:10px"><tr><th>Week</th><th class="n">Days</th><th class="n">Reps</th><th class="n">Avg</th><th class="n">Top</th></tr>${st.wk.map(w=>`<tr><td>${esc(w.label)}</td><td class="n">${w.days}</td><td class="n">${w.reps}</td><td class="n">${w.avg?Math.round(w.avg)+'%':'—'}</td><td class="n">${w.top?fmt(w.top)+'%':'—'}</td></tr>`).join('')}</table></div>`;
-  if(!cy&&pl.lifts.length)h+=`<details class="card" data-keep="pvw" ${keepOpen.pvw||hasW?'open':''}><summary><b>See it with weights</b></summary><p class="small mute">Enter a 1RM and every set below shows the weight to load.</p><div class="grid2">
+  if(!cy&&pl.lifts.length)h+=`<details class="card" data-keep="pvw" ${keepOpen.pvw===false?'':'open'}><summary><b>See it with weights</b></summary><p class="small mute">Enter a 1RM and every set below shows the weight to load.</p><div class="grid2">
 ${pl.lifts.map(l=>`<div><label for="pv-${esc(l)}">${esc(l)} 1RM (${pv.unit})</label><input id="pv-${esc(l)}" type="number" inputmode="decimal" data-pvmax="${esc(l)}" value="${esc(pv.maxes[l]??'')}"></div>`).join('')}
 <div><label for="pv-unit">Units</label><select id="pv-unit" data-pvunit><option ${pv.unit==='lb'?'selected':''}>lb</option><option ${pv.unit==='kg'?'selected':''}>kg</option></select></div></div></details>`;
   h+=`<div class="row" style="margin-top:14px">${cy?'':`<button class="btn pri" data-act="pv-start">${saved?'Start this program':'Add and start'}</button>`}${!cy&&!saved?'<button class="btn" data-act="pv-add">Add to my programs</button>':''}<button class="btn" data-act="pv-share">Share</button></div>
@@ -1530,6 +1530,8 @@ if(location.hash.startsWith('#view=')){const code=location.hash.slice(6);history
   decodeProg(code).then(p=>{const same=findProg(p.pid)||allPrograms().find(x=>x.text.trim()===p.text.trim());openPreview({name:p.name,text:p.text,progId:same&&same.id,maxes:p.maxes,unit:p.unit,tm:p.tm,inc:p.inc,back:'programs',shared:true})},()=>{render();toast("That link didn't come through whole. Ask for it to be sent again.")})}
 if(location.hash.startsWith('#prog=')){const code=location.hash.slice(6);tab='programs';history.replaceState(null,'','#programs');
   decodeProg(code).then(p=>{mode='import';draft=p;render();scrollTo(0,0)},()=>{render();toast("That program link didn't come through whole. Ask for it to be sent again.")})}
+// Test hook: only when the page is opened with ?test (used by the tests/ folder).
+if(/[?&]test\b/.test(location.search))window.__t={get S(){return S},set S(v){S=v},BUILTIN,parse,weightOf,dots,e1rm,csvText,encodeProg,decodeProg,planStats,goalInfo,nextDay,isSkipped,allDays,dayDone,latestMaxes,findProg,restFor,KEY};
 render();
 connect();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){try{
