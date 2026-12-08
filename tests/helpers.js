@@ -43,6 +43,11 @@ async function setup() {
         navigator.vibrate = () => { window.__vibrations++; return true; };
       });
       await page.goto(url + 'index.html?test' + (opts.hash || ''));
+      // New phones open on the welcome screen. Most tests skip it, like someone who has used the app before.
+      if (!opts.welcome && await page.locator('[data-act="w-go"]').count()) {
+        await page.evaluate(() => { window.__t.S.welcomed = true; });
+        await page.click('[data-tab="train"]');
+      }
       return page;
     },
     async close() { await browser.close(); server.close(); },

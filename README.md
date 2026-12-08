@@ -18,6 +18,9 @@ A small phone-first web app for running percentage-based powerlifting programs.
 - Rest timer: checking off a set starts a countdown (3 minutes by default, change it in Maxes & settings) with a buzz and beep when it's up. The screen stays on while it runs.
 - Goals: set a target max with an optional date. History shows how close you are and forecasts when you'll hit it from your recent maxes.
 - Export every set, tested max and bodyweight entry to a spreadsheet (CSV) from the Backup tab.
+- First-run welcome: a new phone asks for a name, units and maxes, then offers "Help me choose", "I know which program I want" or "Restore my data".
+- Help me choose (Programs tab): five questions (goal, days a week, length, experience, meet coming up) recommend a built-in program with the reasons it fits, two alternatives, and the option to build one from your answers.
+- A page for each lift (History → Your lifts): current max, best single and best 5, goal progress, max chart, weekly volume for the last 12 weeks, records and recent sessions.
 - Build a program: answer a few questions (goal, lifts, days a week, weeks, experience) and Overload writes a volume, strength or peaking block, with deloads and an optional max test week.
 - Records: your heaviest weight for 1 to 10 reps on every lift, with dates. Beating one shows a 🏆 the moment you check off the set.
 - Year in review: sessions, total weight lifted, records, max gains and your best month, with a shareable image.
@@ -76,7 +79,7 @@ npm test
 ```
 
 - `tests/logic.test.js` covers program parsing, weight maths (training max, rounding, lb/kg), estimated maxes, DOTS and share links. It also checks that every built-in program loads without errors.
-- `tests/app.test.js` uses the app like a person on a phone. It covers starting a program, checking off sets, the rest timer, logging reps, skip and "Do next", undo, previews, share links, history, goals, CSV export, backup and restore, and working offline.
+- `tests/app.test.js` uses the app like a person on a phone. It covers the welcome screen, Help me choose, starting a program, checking off sets, the rest timer, logging reps, skip and "Do next", undo, previews, share links, history, goals, CSV export, backup and restore, and working offline.
 
 The tests open the page with `?test` in the address. That makes the app expose its functions to the tests and does nothing else.
 Crew and Google sign-in talk to the real Firebase project, so they aren't part of this suite.

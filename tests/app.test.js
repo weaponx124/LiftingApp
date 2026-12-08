@@ -270,3 +270,71 @@ test('year in review shows totals and makes a share image', async () => {
   assert.equal(f.type, 'image/png'); assert.ok(f.big); assert.match(f.name, /^overload-\d{4}\.png$/);
   noErrors(p);
 });
+
+test('welcome: a new phone sets name, units and maxes, then gets a recommendation', async () => {
+  const p = await env.phone({ welcome: true });
+  assert.match(await p.textContent('.hero h1'), /get you set up/);
+  await p.fill('#w-name', 'Sam');
+  await p.fill('#w-Squat', '180'); await p.fill('#w-Bench', '120');
+  await p.click('[data-act="w-unit"][data-v="kg"]');
+  assert.equal(await p.inputValue('#w-Squat'), '180', 'maxes survive switching units');
+  await p.click('[data-act="w-go"][data-to="quiz"]');
+  for (const [k, v] of [['goal', 'squat'], ['days', '3'], ['len', 'mid'], ['exp', 'int'], ['meet', 'no']]) await p.click(`[data-act="qz-ans"][data-k="${k}"][data-v="${v}"]`);
+  assert.match(await p.textContent('.qbest h2'), /Russian Squat Routine/);
+  await p.click('.qbest [data-act="use-prog"]');
+  assert.equal(await p.inputValue('[data-dmax="Squat"]'), '180');
+  assert.match(await p.textContent('label[for="s-m-Squat"]'), /kg/);
+  const s = await state(p);
+  assert.equal(s.me.name, 'Sam'); assert.equal(s.unit, 'kg'); assert.equal(s.welcomed, true);
+  // The welcome screen doesn't come back.
+  await p.reload();
+  assert.equal(await p.locator('[data-act="w-go"]').count(), 0);
+  noErrors(p);
+});
+
+test('welcome: "Restore my data" goes to Backup; going back a question undoes the answer', async () => {
+  const p = await env.phone({ welcome: true });
+  await p.click('[data-act="w-go"][data-to="backup"]');
+  assert.equal(await p.textContent('h1'), 'Backup');
+  await p.click('[data-tab="programs"]');
+  await p.click('[data-act="quiz"]');
+  await p.click('[data-act="qz-ans"][data-k="goal"][data-v="bench"]');
+  assert.match(await p.textContent('h2'), /days a week/);
+  await p.click('[data-act="qz-back"]');
+  assert.match(await p.textContent('h2'), /want most/);
+  noErrors(p);
+});
+
+test('help me choose → look inside → back returns to the recommendations; build from answers', async () => {
+  const p = await env.phone();
+  await p.click('[data-tab="programs"]');
+  await p.click('[data-act="quiz"]');
+  for (const [k, v] of [['goal', 'all'], ['days', '4'], ['len', 'long'], ['exp', 'beg'], ['meet', 'no']]) await p.click(`[data-act="qz-ans"][data-k="${k}"][data-v="${v}"]`);
+  await p.click('.qbest [data-act="pv-prog"]');
+  assert.equal(await p.textContent('h1'), '5/3/1 Boring But Big');
+  await p.click('[data-act="pv-back"]');
+  assert.ok(await p.locator('.qbest').count());
+  await p.click('[data-act="qz-build"]');
+  assert.equal(await p.textContent('h1'), 'Build a program');
+  assert.equal(await p.getAttribute('[data-act="b-set"][data-k="days"][data-v="4"]', 'aria-pressed'), 'true');
+  await p.click('[data-act="quiz-return"]');
+  assert.ok(await p.locator('.qbest').count());
+  noErrors(p);
+});
+
+test('lift page: max, records, volume and recent sessions for one lift', async () => {
+  const p = await env.phone();
+  await startProgram(p, 'russian-squat', { Squat: 405 });
+  await p.click('.hero [data-act="day"]');
+  await p.click('.hero [data-act="day"]');
+  await p.click('[data-tab="history"]');
+  await p.click('.chips [data-act="lift-open"][data-l="Squat"]');
+  assert.equal(await p.textContent('h1'), 'Squat');
+  assert.match(await p.locator('.stats').innerText(), /405/);
+  assert.ok(await p.locator('h3:has-text("Weekly volume")').count());
+  assert.equal(await p.locator('.log li').count(), 2);
+  assert.match(await p.locator('.log li').first().innerText(), /6 × 3 × 325 lb/);
+  await p.click('[data-act="lift-back"]');
+  assert.equal(await p.textContent('h1'), 'History');
+  noErrors(p);
+});

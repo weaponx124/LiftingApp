@@ -176,3 +176,34 @@ test('year in review totals', async () => {
   assert.equal(d.tonnage, 3000);
   assert.equal(d.months[0], 1);
 });
+
+test('help me choose: recommendations fit the answers', async () => {
+  const r = await run(() => {
+    const top = q => window.__t.recommend(q)[0];
+    return {
+      squat6: top({ goal: 'squat', days: 3, len: 'mid', exp: 'int', meet: 'no' }).id,
+      bench3wk: top({ goal: 'bench', days: 4, len: 'short', exp: 'adv', meet: 'no' }).id,
+      deadliftLong: top({ goal: 'deadlift', days: 2, len: 'long', exp: 'int', meet: 'later' }).id,
+      meetSoon: top({ goal: 'all', days: 3, len: 'short', exp: 'int', meet: 'soon' }).id,
+      beginner: top({ goal: 'all', days: 4, len: 'long', exp: 'beg', meet: 'no' }).id,
+      beginner3: top({ goal: 'all', days: 3, len: 'mid', exp: 'beg', meet: 'no' }).id,
+      muscle: top({ goal: 'muscle', days: 4, len: 'long', exp: 'int', meet: 'no' }).id,
+      twoDays: window.__t.recommend({ goal: 'all', days: 2, len: 'mid', exp: 'int', meet: 'no' }).map(x => x.id),
+      everyFitHasNotes: Object.keys(window.__t.FIT).every(id => window.__t.BUILTIN.some(b => b.id === id)),
+    };
+  });
+  assert.equal(r.squat6, 'russian-squat');
+  assert.equal(r.bench3wk, 'smolov-jr-bench');
+  assert.equal(r.deadliftLong, 'coan-phillipi-deadlift');
+  assert.equal(r.meetSoon, 'meet-peak');
+  assert.equal(r.beginner, '531-bbb');
+  assert.equal(r.beginner3, 'texas-method');
+  assert.equal(r.muscle, '531-bbb');
+  assert.ok(!r.twoDays.includes('candito-6-week') && !r.twoDays.includes('531-bbb'), 'programs needing 2+ more days than you have are left out');
+  assert.equal(r.everyFitHasNotes, true);
+});
+
+test('help me choose: answers carry over to the program builder', async () => {
+  const b = await run(() => window.__t.quizToBuild({ goal: 'bench', days: 5, len: 'short', exp: 'adv', meet: 'soon' }));
+  assert.deepEqual(b, { lifts: ['Bench'], days: 5, weeks: 4, goal: 'peak', level: 'adv', acc: true, test: true });
+});

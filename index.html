@@ -105,7 +105,10 @@ pre.help{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;backgro
 .rxs{font-size:14px;margin-top:4px}
 .hl{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.hl:first-child{border-top:0}.hl .new{font-size:12px;font-weight:600;color:#fff;background:var(--red);border-radius:6px;padding:1px 6px;height:fit-content;white-space:nowrap}
 .big{font-family:Oswald,sans-serif;font-weight:600;font-size:34px;line-height:1}
-.bq h3{margin:20px 0 8px}.seg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bq h3{margin:20px 0 8px}
+.qopts{display:grid;gap:10px}.qopts .btn{text-align:left;justify-content:flex-start;min-height:56px;font-size:17px}
+.qbest{border:2px solid var(--ink)}.qwhy,.qwarn{margin:0 0 12px;padding-left:20px}.qwhy li{margin:3px 0}.qwarn li{margin:3px 0;color:var(--red)}
+button.chip{border:0;cursor:pointer;font:500 15px Inter,sans-serif;color:var(--ink);min-height:40px}button.chip:hover{background:var(--line)}.seg[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .gbtn{display:flex;align-items:center;gap:10px;justify-content:center}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.tags span{background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600}
 .about dt{font-weight:600;font-size:14px;margin-top:10px}.about dd{margin:2px 0 0;font-size:15px}
@@ -599,6 +602,7 @@ const KEY='barlog.v1';
 const blank=()=>({v:1,savedAt:0,programs:[],cycles:[],active:null});
 function loadLocal(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v&&Array.isArray(s.cycles))return s}catch(e){}return blank()}
 let S=loadLocal();
+const prefUnit=()=>S.cycles[0]?.unit||S.unit||'lb';
 let remote=null,writing=false,queued=false,timer=0;
 function save(){
   S.savedAt=Date.now();
@@ -714,6 +718,7 @@ function dayBody(c,w,d,big,ro){
   return c.plan.weeks[w].days[d].items.map((it,i)=>`<div class="ex"><div class="exn">${esc(it.name)}${it.ref?` <span class="mute small">(${esc(it.ref)} max)</span>`:''}</div>${it.groups.map((g,j)=>groupHTML(c,w,d,i,j,it,g,big,ro)).join('')}</div>`).join('');
 }
 function trainView(){
+  if(mode==='welcome')return welcomeView();
   if(mode==='start')return startView();
   const c=cyc();
   if(!c)return`<div class="empty"><h1>Start a program</h1><p class="mute">Pick a program, enter your 1RM, and Overload works out every weight. Check off sets as you go.</p><button class="btn pri" data-act="new-cycle">Start a program</button></div>`;
@@ -771,7 +776,7 @@ function suggestMax(c,withDates){
 function latestMaxes(){const m={};maxSeries().forEach(s=>{const r=s.pts.filter(p=>!p.est);if(r.length)m[s.lift]=r[r.length-1].value});return m}
 function newDraft(progId,maxes){
   const last=S.cycles[0];
-  draft={prog:progId||'russian-squat',maxes:{...(maxes||latestMaxes())},unit:last?.unit||'lb',inc:last?.inc||5,bar:last?.bar??45,tm:last?.tm||100,started:today()};
+  draft={prog:progId||'russian-squat',maxes:{...(maxes||latestMaxes())},unit:last?.unit||S.unit||'lb',inc:last?.inc||(S.unit==='kg'?2.5:5),bar:last?.bar??45,tm:last?.tm||100,started:today()};
   const pp=findProg(draft.prog),lp=last&&findProg(last.programId);if(pp){const t=parse(pp.text).tm;if(t)draft.tm=t;else if(lp&&parse(lp.text).tm)draft.tm=100}
 }
 function startView(){
@@ -801,8 +806,10 @@ function programsView(){
   if(mode==='import')return importView();
   if(mode==='preview'&&pv)return previewView();
   if(mode==='build'&&bld)return buildView();
+  if(mode==='quiz'&&qz)return quizView();
   return`<h1>Programs</h1><p class="mute">Programs are written in a short text format, so you can type in any program you run. Percentages turn into weights from the 1RMs you enter when you start one.</p>
-<div class="row"><button class="btn pri" data-act="build">Build a program</button><button class="btn" data-act="new-prog">Write your own</button></div>
+<div class="card dh" style="align-items:center;margin-top:4px"><div><b>Not sure which to pick?</b><div class="small mute">Five quick questions and you'll get a recommendation.</div></div><button class="btn sm pri" data-act="quiz">Help me choose</button></div>
+<div class="row"><button class="btn" data-act="build">Build a program</button><button class="btn" data-act="new-prog">Write your own</button></div>
 ${allPrograms().map(p=>{const pl=parse(p.text),ab=aboutFor(p.id);return`<div class="card prog"><div><h3>${esc(p.name)}</h3>${ab?`<div class="small" style="margin:2px 0 4px">${esc(ab.goal)} · ${esc(ab.level)}</div>`:''}<div class="small mute">${pl.weeks.length} weeks · ${pl.weeks.reduce((a,w)=>a+w.days.length,0)} sessions${pl.lifts.length?' · 1RMs: '+pl.lifts.map(esc).join(', '):''}${p.builtin?' · built in':''}</div></div>
 <div class="row"><button class="btn sm pri" data-act="pv-prog" data-id="${esc(p.id)}">Preview</button><button class="btn sm" data-act="use-prog" data-id="${esc(p.id)}">Start</button><button class="btn sm" data-act="${p.builtin?'dup-prog':'edit-prog'}" data-id="${esc(p.id)}">${p.builtin?'Copy':'Edit'}</button>${p.builtin?'':`<button class="btn sm" data-act="share-prog" data-id="${esc(p.id)}">Share</button>`}</div></div>`}).join('')}`;
 }
@@ -848,7 +855,7 @@ function planStats(pl){
   return{wk,dpw,main,sessions:wk.reduce((a,w)=>a+w.days,0),top:Math.max(0,...wk.map(w=>w.top))};
 }
 let pv=null;
-function openPreview(o){pv={back:tab,maxes:{},unit:S.cycles[0]?.unit||'lb',inc:S.cycles[0]?.inc||5,tm:100,...o};tab='programs';mode='preview';render();scrollTo(0,0)}
+function openPreview(o){pv={back:tab,maxes:{},unit:prefUnit(),inc:S.cycles[0]?.inc||5,tm:100,...o};tab='programs';mode='preview';render();scrollTo(0,0)}
 function previewView(){
   const cy=pv.cycleId&&S.cycles.find(c=>c.id===pv.cycleId),pl=cy?cy.plan:parse(pv.text),st=planStats(pl),ab=aboutFor(pv.progId);
   const c=cy?{...cy}:{maxes:pv.maxes,unit:pv.unit,inc:pv.inc,tm:pv.tm,done:{}},hasW=pl.lifts.some(l=>+c.maxes[l]>0);
@@ -954,12 +961,14 @@ function sessionLog(cycles){
 }
 function historyView(){
   if(mode==='year')return yearView();
+  if(mode==='lift'&&liftSel)return liftView();
   const series=maxSeries(),log=sessionLog(),finished=S.cycles.filter(c=>!nextDay(c)).length;
   CH=series.filter(s=>s.pts.length>1);const bws=bwSeries();if(bws.pts.length>1)CH.push(bws);
   if(!S.cycles.length&&!(S.tested||[]).length)return`<h1>History</h1><div class="empty"><p class="mute">Nothing logged yet. Start a program and check off a session, and it shows up here.</p><button class="btn pri" data-act="new-cycle">Start a program</button></div>`;
   let h=`<h1>History</h1><div class="stats"><div><b class="num">${log.length}</b><span>sessions done</span></div><div><b class="num">${finished}</b><span>cycles finished</span></div><div><b class="num">${S.cycles.length}</b><span>cycles started</span></div></div>`;
-  const lifts=[...new Set([...S.cycles.flatMap(c=>Object.keys(c.maxes)),...(S.tested||[]).map(x=>x.lift)])],u=S.cycles[0]?.unit||'lb';
+  const lifts=[...new Set([...S.cycles.flatMap(c=>Object.keys(c.maxes)),...(S.tested||[]).map(x=>x.lift)])],u=prefUnit();
   if(log.some(r=>r.t))h+=`<div class="card dh" style="align-items:center"><div><b>Your year in lifting</b><div class="small mute">Sessions, total weight, records and gains</div></div><button class="btn sm pri" data-act="year-open">View</button></div>`;
+  {const ln=liftNames();if(ln.length)h+=`<h2 style="margin-top:20px">Your lifts</h2><div class="chips">${ln.map(l=>`<button class="chip" data-act="lift-open" data-l="${esc(l)}">${esc(l)} ›</button>`).join('')}</div>`}
   h+=goalsHTML();
   h+=recordsHTML();
   h+=calendarHTML(log);
@@ -973,7 +982,7 @@ function historyView(){
 <div class="row" style="margin-top:12px"><button class="btn pri" data-act="add-test">Save max</button></div><p class="err" id="terr"></p>
 ${(S.tested||[]).length?`<table class="tbl" style="margin-top:10px">${S.tested.map((x,i)=>`<tr><td>${fdate(parseDay(x.date),true)}</td><td>${esc(x.lift)}</td><td class="n">${fmt(+x.value)} ${esc(x.unit||u)}</td><td class="n"><button class="btn sm warn" data-act="del-test" data-i="${i}">Delete</button></td></tr>`).join('')}</table>`:''}</details>`;
   series.forEach(s=>{const i=CH.indexOf(s),f=s.pts[0],l=s.pts[s.pts.length-1],g=l.value-f.value;
-    h+=`<div class="card"><div class="dh"><h3>${esc(s.lift)}</h3><span class="w" style="font-size:26px">${fmt(l.value)}<small>${s.unit}</small></span></div>
+    h+=`<div class="card"><div class="dh"><h3><button class="chip" data-act="lift-open" data-l="${esc(s.lift)}" style="font:600 18px Oswald,sans-serif">${esc(s.lift)} ›</button></h3><span class="w" style="font-size:26px">${fmt(l.value)}<small>${s.unit}</small></span></div>
 ${g>0?`<div class="gain">+${fmt(g)} ${s.unit} since ${fdate(f.t,true)}</div>`:''}
 ${i>=0?`<div class="fig" data-ch="${i}"><svg tabindex="0" role="img" aria-label="${esc(s.lift)} 1RM over time, from ${fmt(f.value)} to ${fmt(l.value)} ${s.unit}"></svg><div class="tip"></div></div>
 <details><summary class="small mute">Show as table</summary><table class="tbl"><tr><th>Date</th><th>What</th><th class="n">1RM</th></tr>${s.pts.map(p=>`<tr><td>${fdate(p.t,true)}</td><td>${esc(p.label)}</td><td class="n">${fmt(p.value)} ${s.unit}</td></tr>`).join('')}</table></details>`
@@ -988,14 +997,119 @@ ${i>=0?`<div class="fig" data-ch="${i}"><svg tabindex="0" role="img" aria-label=
   h+=log.length?`<p class="small mute">Tap a date to change it.</p><ul class="log card">${log.slice(0,60).map(r=>`<li><div><div class="ld">${dateEdit(r.c,r.w,r.d)}</div><b>${esc(r.label)}</b><div class="small mute">${esc(r.c.name)}${r.top?' · '+esc(r.top.txt):''}</div>${r.note?`<div class="small">${esc(r.note)}</div>`:''}${rxLine(r.c.id,r.w+'-'+r.d)}</div></li>`).join('')}</ul>`:`<p class="mute">No sessions checked off yet.</p>`;
   return h;
 }
+/* ---------- help me choose ---------- */
+// What each built-in program needs and suits. days = sessions in its busiest week.
+const FIT={
+ 'russian-squat':{goals:['squat'],days:3,len:'mid',lv:['int','adv'],ends:true,note:'squat only, three days a week for six weeks'},
+ 'smolov-jr-squat':{goals:['squat'],days:4,len:'short',lv:['int','adv'],note:'a hard three-week squat block'},
+ 'smolov-jr-bench':{goals:['bench'],days:4,len:'short',lv:['int','adv'],note:'a hard three-week bench block'},
+ 'coan-phillipi-deadlift':{goals:['deadlift'],days:1,len:'long',lv:['int','adv'],ends:true,note:'one deadlift day a week, so it fits around your other training'},
+ 'sheiko-37':{goals:['all'],days:3,len:'short',lv:['int','adv'],note:'lots of practice on all three lifts at moderate weight'},
+ '531-bbb':{goals:['all','muscle'],days:4,len:'any',lv:['beg','int'],note:'steady progress you can repeat for months'},
+ 'texas-method':{goals:['all'],days:3,len:'mid',lv:['beg','int'],note:'weekly progress with a hard volume day and a heavy Friday'},
+ 'meet-peak':{goals:['all','squat','bench','deadlift'],days:3,len:'short',lv:['int','adv'],meet:true,note:'the last four weeks before a meet'},
+ 'candito-6-week':{goals:['all'],days:5,len:'mid',lv:['int','adv'],ends:true,note:'six weeks of upper and lower days ending in a new max'}};
+const QZ_DEF={goal:null,days:null,len:null,exp:null,meet:null};
+const QZ=[
+ ['goal','What do you want most?',[['squat','A bigger squat'],['bench','A bigger bench'],['deadlift','A bigger deadlift'],['all','Get stronger on all three'],['muscle','Build muscle and work capacity']]],
+ ['days','How many days a week can you train?',[[2,'2'],[3,'3'],[4,'4'],[5,'5 or more']]],
+ ['len','How long a program do you want?',[['short','3–4 weeks'],['mid','About 6 weeks'],['long','8 weeks or more']]],
+ ['exp','How long have you been lifting seriously?',[['beg','Under 1 year'],['int','1–3 years'],['adv','More than 3 years']]],
+ ['meet',"Is there a meet or max test coming up?",[['soon','Yes, within a month'],['later','Yes, in 2–3 months'],['no','No']]]];
+function recommend(q){
+  const out=[];
+  BUILTIN.forEach(p=>{const f=FIT[p.id];if(!f)return;let sc=0;const why=[],warn=[];
+    if(f.goals.includes(q.goal)){sc+=6;why.push(q.goal==='all'?'Trains squat, bench and deadlift':q.goal==='muscle'?'Lots of volume for muscle and work capacity':`Built for a bigger ${q.goal}`)}
+    else if(q.goal==='all'&&f.goals.length===1){sc-=3}
+    else if(q.goal==='muscle'&&!f.goals.includes('muscle'))sc-=2;
+    else sc-=4;
+    if(f.days<=q.days){sc+=2;why.push(`${f.days} day${f.days>1?'s':''} a week fits your schedule`)}else if(f.days-q.days===1){sc-=3;warn.push(`Its busiest weeks have ${f.days} sessions, one more than you have`)}else return;
+    if(f.len==='any'||f.len===q.len){sc+=2;if(f.len===q.len)why.push(q.len==='short'?'Short block':q.len==='mid'?'About six weeks long':'A longer block')}
+    else if(q.len==='long'&&f.len==='mid')sc+=0;else sc-=1;
+    if(f.lv.includes(q.exp))sc+=2;else{sc-=q.exp==='beg'?5:1;if(q.exp==='beg')warn.push('Usually too demanding in your first year')}
+    if(q.meet==='soon'){if(f.meet){sc+=7;why.push('Peaks you for a meet in about four weeks')}else sc-=2}
+    else if(q.meet==='later'){if(f.ends){sc+=2;why.push('Ends with a new max, good timing for a meet later')}if(f.meet)sc-=2}
+    else if(f.meet)sc-=4;
+    out.push({id:p.id,name:p.name,sc,why,warn,note:f.note});
+  });
+  return out.sort((a,b)=>b.sc-a.sc);
+}
+function quizToBuild(q){
+  return{lifts:q.goal==='squat'?['Squat']:q.goal==='bench'?['Bench']:q.goal==='deadlift'?['Deadlift']:['Squat','Bench','Deadlift'],days:Math.max(2,Math.min(5,q.days||3)),
+    weeks:q.len==='short'?4:q.len==='mid'?6:8,goal:q.goal==='muscle'?'volume':q.meet==='soon'?'peak':'strength',level:q.exp||'int',acc:true,test:q.goal!=='muscle'};
+}
+let qz=null;
+function quizView(){
+  const step=QZ.findIndex(([k])=>qz[k]==null);
+  let h=`<button class="btn sm" data-act="qz-back">‹ ${step>0?'Back':'Programs'}</button><h1 style="margin-top:12px">Help me choose</h1>`;
+  if(step>=0){const[k,qtext,opts]=QZ[step];
+    return h+`<p class="small mute">Question ${step+1} of ${QZ.length}</p><div class="meter" style="margin-bottom:16px"><i style="width:${step/QZ.length*100}%"></i></div>
+<h2 style="margin-bottom:14px">${esc(qtext)}</h2><div class="qopts">${opts.map(([v,l])=>`<button class="btn" data-act="qz-ans" data-k="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</div>`}
+  const rs=recommend(qz),best=rs[0],alts=rs.slice(1,3).filter(r=>r.sc>=best.sc-6&&r.sc>0),weak=!best||best.sc<8;
+  const card=(r,top)=>`<div class="card${top?' qbest':''}">${top?'<div class="kick">Best match</div>':''}<h2 style="margin:4px 0 4px">${esc(r.name)}</h2><p class="small mute" style="margin:0 0 8px">${esc(r.note[0].toUpperCase()+r.note.slice(1))}.</p>
+${r.why.length?`<ul class="small qwhy">${r.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}${r.warn.length?`<ul class="small qwarn">${r.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}
+<div class="row"><button class="btn sm ${top?'pri':''}" data-act="pv-prog" data-id="${esc(r.id)}">Look inside</button><button class="btn sm" data-act="use-prog" data-id="${esc(r.id)}">Start it</button></div></div>`;
+  h+=weak?`<p>None of the built-in programs is a great fit for that. Overload can write one for you from your answers.</p>`:`<p class="mute">Based on your answers:</p>`;
+  if(!weak)h+=card(best,true)+(alts.length?`<h2 style="margin-top:18px">Also worth a look</h2>${alts.map(r=>card(r,false)).join('')}`:'');
+  h+=`<div class="card"><h3 style="margin-top:0">${weak?'Build one for me':'Or build your own'}</h3><p class="small mute">Uses your answers to write a ${quizToBuild(qz).weeks}-week program for ${quizToBuild(qz).days} days a week. You can change anything before you build it.</p><button class="btn sm ${weak?'pri':''}" data-act="qz-build">Build from my answers</button></div>
+<button class="btn sm" data-act="qz-restart">Start over</button>`;
+  return h;
+}
+/* ---------- welcome ---------- */
+function welcomeView(){
+  const u=S.unit||'lb';
+  return`<section class="hero" style="margin-top:8px"><div class="kick">Welcome</div><h1 style="font-size:34px;margin:4px 0 8px">Let's get you set up</h1>
+<p class="small" style="margin:0">Overload works out every weight in your program from your max, and you check off sets as you go. Everything stays on this phone.</p></section>
+<label for="w-name">Your first name (optional)</label><input id="w-name" maxlength="40" value="${esc(wDraft.name??((S.me&&S.me.name)||''))}" autocomplete="given-name">
+<p class="small mute" style="margin:4px 0 0">Only used if you share progress with friends.</p>
+<label>Units</label><div class="row">${['lb','kg'].map(x=>`<button class="btn sm seg" data-act="w-unit" data-v="${x}" aria-pressed="${u===x}">${x}</button>`).join('')}</div>
+<h2 style="margin-top:24px;margin-bottom:6px">Your maxes</h2><p class="small mute" style="margin-top:0">Your best single on each lift. A recent guess is fine; leave blank any you don't know.</p>
+<div class="grid2">${['Squat','Bench','Deadlift'].map(l=>`<div><label for="w-${l}">${l} (${u})</label><input id="w-${l}" type="number" inputmode="decimal" step="any" data-wmax="${l}" value="${esc((wDraft[l])??'')}"></div>`).join('')}</div>
+<div style="margin-top:20px;display:grid;gap:10px"><button class="btn pri" data-act="w-go" data-to="quiz">Help me choose a program</button><button class="btn" data-act="w-go" data-to="programs">I know which program I want</button></div>
+<p class="small" style="margin-top:20px">Used Overload before on another phone? <button class="btn sm" data-act="w-go" data-to="backup">Restore my data</button></p>`;
+}
+const wDraft={};
+function wSnap(){const n=$('#w-name');if(n)wDraft.name=n.value.trim();['Squat','Bench','Deadlift'].forEach(l=>{const e=$('#w-'+l);if(e)wDraft[l]=e.value})}
+/* ---------- lift page ---------- */
+let liftSel=null;
+const sameLift=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();
+function liftNames(){
+  const s=new Set();maxSeries().forEach(x=>s.add(x.lift));const main=['squat','bench','deadlift','press'];
+  return[...s].sort((a,b)=>(main.indexOf(a.toLowerCase())+1||9)-(main.indexOf(b.toLowerCase())+1||9)||a.localeCompare(b));
+}
+function liftView(){
+  const L=liftSel,u=dispUnit(),ser=maxSeries().find(x=>sameLift(x.lift,L)),rec=Object.entries(repRecords()).find(([k])=>sameLift(k,L)),r=rec?rec[1]:{};
+  const sets=allSets().filter(s=>(sameLift(s.lift,L)||sameLift(s.ref,L))&&s.cycle!=='Tested max'&&s.t),last=ser&&ser.pts[ser.pts.length-1];
+  CH=ser&&ser.pts.length>1?[ser]:[];
+  let h=`<button class="btn sm" data-act="lift-back">‹ History</button><h1 style="margin-top:12px">${esc(L)}</h1>
+<div class="stats" style="margin-top:4px"><div><b class="num">${last?fmt(last.value):'—'}</b><span>current max${last&&last.est?' (est.)':''}</span></div><div><b class="num">${r[1]?fmt(r[1].wt):'—'}</b><span>best single</span></div><div><b class="num">${r[5]?fmt(r[5].wt):'—'}</b><span>best 5</span></div></div>`;
+  (S.goals||[]).filter(g=>sameLift(g.lift,L)).forEach(g=>{h+=goalCard(g)});
+  if(ser){const f=ser.pts[0],g=last.value-f.value;h+=`<div class="card"><div class="dh"><h3 style="margin:0">Max over time</h3>${g>0?`<span class="gain" style="margin:0">+${fmt(g)} ${ser.unit} since ${fdate(f.t,true)}</span>`:''}</div>
+${CH.length?`<div class="fig" data-ch="0"><svg tabindex="0" role="img" aria-label="${esc(L)} max over time, from ${fmt(f.value)} to ${fmt(last.value)} ${ser.unit}"></svg><div class="tip"></div></div>`:'<p class="small mute">One data point so far.</p>'}</div>`}
+  // weekly volume, last 12 weeks
+  const wk0=(()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()})(),W=12,vol=Array.from({length:W},()=>({reps:0,top:0,sets:0}));
+  sets.forEach(s=>{const i=W-1-Math.floor((wk0+7*864e5-1-s.t)/(7*864e5));if(i>=0&&i<W){vol[i].reps+=s.reps;vol[i].sets++;vol[i].top=Math.max(vol[i].top,s.wt)}});
+  const mxr=Math.max(1,...vol.map(v=>v.reps));
+  if(sets.length)h+=`<div class="card"><h3 style="margin-top:0">Weekly volume</h3><p class="small mute" style="margin:0">Reps per week over the last 12 weeks${sets.some(s=>!sameLift(s.lift,L))?', including variations':''}.</p>
+<div class="wkch" role="img" aria-label="${esc(vol.map((v,i)=>`${W-i} weeks ago: ${v.reps} reps`).join('; '))}">${vol.map((v,i)=>`<div><i style="height:${Math.round(v.reps/mxr*100)}%"></i><span>${i===W-1?'now':(W-1-i)%3===0?(W-1-i)+'w':''}</span></div>`).join('')}</div></div>`;
+  const ns=Object.keys(r).map(Number).sort((a,b)=>a-b);
+  if(ns.length)h+=`<div class="card"><h3 style="margin-top:0">Records</h3><table class="tbl"><tr><th>Reps</th><th class="n">Weight</th><th class="n">≈ 1RM</th><th class="n">When</th></tr>${ns.map(n=>`<tr><td>${n}</td><td class="n"><b>${fmt(r[n].wt)}</b> ${u}</td><td class="n">${fmt(Math.round(e1rm(r[n].wt,n)))}</td><td class="n small">${r[n].t?fdate(r[n].t,true):'—'}</td></tr>`).join('')}</table></div>`;
+  // recent sessions with this lift
+  const sess={};sets.forEach(s=>{const k=s.t+'|'+s.cycle;(sess[k]=sess[k]||{t:s.t,cycle:s.cycle,label:s.label,list:[]}).list.push(s)});
+  const recent=Object.values(sess).sort((a,b)=>b.t-a.t).slice(0,8);
+  if(recent.length)h+=`<h2 style="margin-top:20px">Recent sessions</h2><ul class="log">${recent.map(x=>{const top=x.list.reduce((a,s)=>s.wt>a.wt||(s.wt===a.wt&&s.reps>a.reps)?s:a),n=x.list.filter(s=>s.wt===top.wt&&s.reps===top.reps).length,reps=x.list.reduce((a,s)=>a+s.reps,0);
+    return`<li><div><div class="ld">${fday(x.t)}</div><b>${n>1?n+' × ':''}${top.reps} × ${fmt(top.wt)} ${u}</b><div class="small mute">${x.list.length} set${x.list.length>1?'s':''} · ${reps} rep${reps>1?'s':''} · ${esc(x.cycle)}${x.label?' · '+esc(x.label):''}</div></div></li>`}).join('')}</ul>`;
+  if(!ser&&!sets.length)h+=`<p class="mute">Nothing logged for ${esc(L)} yet.</p>`;
+  return h;
+}
 /* ---------- records ---------- */
-const dispUnit=()=>S.cycles[0]?.unit||'lb';
+const dispUnit=()=>prefUnit();
 function allSets(skipKey){
   const u=dispUnit(),out=[];
   S.cycles.forEach(c=>c.plan.weeks.forEach((wk,w)=>wk.days.forEach((dy,d)=>{let dt=null;
     dy.items.forEach((it,i)=>it.groups.forEach((g,j)=>{for(let x=0;x<g.sets;x++){const k=`${w}-${d}-${i}-${j}-${x}`;if(!c.done[k]||(skipKey&&c.id===skipKey[0]&&k===skipKey[1]))continue;
       const a=actual(c,it,g,k);if(!(a.wt>0)||!(a.reps>0))continue;if(dt===null)dt=dayDate(c,w,d)||(c.done[k]>1?c.done[k]:0);
-      out.push({lift:it.name,wt:Math.round(conv(a.wt,c.unit,u)*10)/10,reps:a.reps,t:dt,cycle:c.name})}}))})));
+      out.push({lift:it.name,ref:it.ref||'',wt:Math.round(conv(a.wt,c.unit,u)*10)/10,reps:a.reps,t:dt,cycle:c.name,label:wk.label+' · '+dy.label})}}))})));
   (S.tested||[]).forEach(x=>out.push({lift:x.lift,wt:Math.round(conv(+x.value,x.unit||u,u)*10)/10,reps:1,t:parseDay(x.date)+12*36e5,cycle:'Tested max'}));
   return out;
 }
@@ -1012,7 +1126,7 @@ function recordsHTML(){
   const fresh=Date.now()-14*864e5;
   return`<h2 style="margin-top:20px">Records</h2><p class="small mute" style="margin-top:-4px">Your heaviest weight for each number of reps, from every set you've checked off and every tested max.</p>${lifts.map((L,i)=>{const r=rec[L],ns=Object.keys(r).map(Number).sort((a,b)=>a-b);
     return`<details class="card" data-keep="rec-${esc(L)}" ${(keepOpen['rec-'+L]??i<3)?'open':''}><summary><b>${esc(L)}</b> <span class="small mute">· best single ${r[1]?fmt(r[1].wt)+' '+u:'—'}</span></summary>
-<table class="tbl" style="margin-top:8px"><tr><th>Reps</th><th class="n">Weight</th><th class="n">≈ 1RM</th><th class="n">When</th></tr>${ns.map(n=>{const x=r[n];return`<tr><td>${n}${x.t>fresh?' <span class="upnext">New</span>':''}</td><td class="n"><b>${fmt(x.wt)}</b> ${u}</td><td class="n">${n<=10?fmt(Math.round(e1rm(x.wt,n))):'—'}</td><td class="n small">${x.t?fdate(x.t,true):'—'}</td></tr>`}).join('')}</table></details>`}).join('')}`;
+<button class="btn sm" data-act="lift-open" data-l="${esc(L)}" style="margin-top:8px">Everything for ${esc(L)} ›</button><table class="tbl" style="margin-top:8px"><tr><th>Reps</th><th class="n">Weight</th><th class="n">≈ 1RM</th><th class="n">When</th></tr>${ns.map(n=>{const x=r[n];return`<tr><td>${n}${x.t>fresh?' <span class="upnext">New</span>':''}</td><td class="n"><b>${fmt(x.wt)}</b> ${u}</td><td class="n">${n<=10?fmt(Math.round(e1rm(x.wt,n))):'—'}</td><td class="n small">${x.t?fdate(x.t,true):'—'}</td></tr>`}).join('')}</table></details>`}).join('')}`;
 }
 function prCheck(c,k){
   try{const[w,d,i,j]=k.split('-').map(Number),it=c.plan.weeks[w].days[d].items[i],a=actual(c,it,c.plan.weeks[w].days[d].items[i].groups[j],k);
@@ -1099,8 +1213,8 @@ ${types.includes('deload')?'# Deload weeks are lighter on purpose: rest up for t
   return{name:`${titles[goal]} · ${N} weeks`,text:txt};
 }
 function buildView(){
-  const b=bld,chk=(k,v)=>b[k]===v?'aria-pressed="true"':'aria-pressed="false"',opt=(k,v,lab)=>`<button class="btn sm seg" data-act="b-set" data-k="${k}" data-v="${v}" ${chk(k,String(v))}>${lab}</button>`;
-  return`<button class="btn sm" data-act="cancel">‹ Programs</button><h1 style="margin-top:12px">Build a program</h1><p class="mute">Answer a few questions and Overload writes a program for you. You can preview it, tweak the text, and start it.</p>
+  const b=bld,chk=(k,v)=>String(b[k])===String(v)?'aria-pressed="true"':'aria-pressed="false"',opt=(k,v,lab)=>`<button class="btn sm seg" data-act="b-set" data-k="${k}" data-v="${v}" ${chk(k,String(v))}>${lab}</button>`;
+  return`${b.fromQuiz?'<button class="btn sm" data-act="quiz-return">‹ Recommendations</button>':'<button class="btn sm" data-act="cancel">‹ Programs</button>'}<h1 style="margin-top:12px">Build a program</h1><p class="mute">Answer a few questions and Overload writes a program for you. You can preview it, tweak the text, and start it.</p>
 <div class="card bq"><h3 style="margin-top:0">What do you want?</h3><div class="row">${opt('goal','volume','Build muscle and work capacity')}${opt('goal','strength','Get stronger')}${opt('goal','peak','Peak for a max')}</div>
 <h3>Which lifts?</h3><div class="row">${['Squat','Bench','Deadlift','Press'].map(l=>`<button class="btn sm seg" data-act="b-lift" data-v="${l}" aria-pressed="${b.lifts.includes(l)}">${l}</button>`).join('')}</div>
 <h3>Days a week</h3><div class="row">${[2,3,4,5].map(n=>opt('days',n,n)).join('')}</div>
@@ -1121,9 +1235,17 @@ function goalInfo(g){
   return{cur,hit,rate,from:g.from??(cur?cur.v:0)};
 }
 function goalsHTML(){
-  const gs=S.goals||[],u=S.cycles[0]?.unit||'lb',lifts=[...new Set(maxSeries().map(s=>s.lift))];
+  const gs=S.goals||[],u=prefUnit(),lifts=[...new Set(maxSeries().map(s=>s.lift))];
   let h=`<h2 style="margin-top:20px">Goals</h2>`;
-  gs.forEach(g=>{const i=goalInfo(g),cur=i.cur?i.cur.v:0,span=g.value-i.from,pct=i.hit?100:span>0?Math.max(0,Math.min(100,(cur-i.from)/span*100)):0,left=g.value-cur;
+  gs.forEach(g=>{h+=goalCard(g)});
+  h+=`<details class="card" data-keep="goal" ${keepOpen.goal||!gs.length?'open':''}><summary><b>${gs.length?'Add another goal':'Set a goal'}</b></summary><p class="small mute">Pick a target max. Overload tracks how close you are and forecasts when you'll hit it from your recent maxes.</p>
+<div class="grid2"><div><label for="g-lift">Lift</label><input id="g-lift" list="g-lifts" value="${esc(lifts[0]||'Squat')}"><datalist id="g-lifts">${lifts.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></div>
+<div><label for="g-val">Target (${u})</label><input id="g-val" type="number" inputmode="decimal" step="any"></div>
+<div><label for="g-by">By (optional)</label><input id="g-by" type="date"></div></div>
+<div class="row" style="margin-top:12px"><button class="btn pri" data-act="goal-add">Save goal</button></div><p class="err" id="gerr"></p></details>`;
+  return h;
+}
+function goalCard(g){let h='';{const i=goalInfo(g),cur=i.cur?i.cur.v:0,span=g.value-i.from,pct=i.hit?100:span>0?Math.max(0,Math.min(100,(cur-i.from)/span*100)):0,left=g.value-cur;
     let line;
     if(i.hit)line=`<span class="ok">Hit on ${fday(i.hit.t)}.</span> Time for a new goal.`;
     else if(!i.cur)line=`No ${esc(g.lift)} max logged yet.`;
@@ -1134,15 +1256,7 @@ function goalsHTML(){
       if(g.by)line+=eta<=parseDay(g.by)?' <span class="ok">On track.</span>':` To make ${fdate(parseDay(g.by),true)} you need about +${fmt(Math.round(need*10)/10)} ${g.unit} a week.`}
     h+=`<div class="card"><div class="dh"><h3>${esc(g.lift)} ${fmt(g.value)} ${g.unit}${g.by?` <span class="small mute" style="font-weight:500">by ${fdate(parseDay(g.by),true)}</span>`:''}</h3><button class="btn sm warn" data-act="goal-del" data-id="${esc(g.id)}">${armed==='g'+g.id?'Tap again':'Delete'}</button></div>
 <div class="meter" role="img" aria-label="${Math.round(pct)}% of the way"><i style="width:${pct}%"></i></div>
-<div class="small mute">Started at ${fmt(Math.round(i.from))} · now ${i.cur?fmt(Math.round(cur))+(i.cur.est?' (estimated)':''):'—'}</div><p class="small" style="margin:8px 0 0">${line}</p></div>`});
-  h+=`<details class="card" data-keep="goal" ${keepOpen.goal||!gs.length?'open':''}><summary><b>${gs.length?'Add another goal':'Set a goal'}</b></summary><p class="small mute">Pick a target max. Overload tracks how close you are and forecasts when you'll hit it from your recent maxes.</p>
-<div class="grid2"><div><label for="g-lift">Lift</label><input id="g-lift" list="g-lifts" value="${esc(lifts[0]||'Squat')}"><datalist id="g-lifts">${lifts.map(l=>`<option value="${esc(l)}">`).join('')}</datalist></div>
-<div><label for="g-val">Target (${u})</label><input id="g-val" type="number" inputmode="decimal" step="any"></div>
-<div><label for="g-by">By (optional)</label><input id="g-by" type="date"></div></div>
-<div class="row" style="margin-top:12px"><button class="btn pri" data-act="goal-add">Save goal</button></div><p class="err" id="gerr"></p></details>`;
-  return h;
-}
-/* ---------- training together ---------- */
+<div class="small mute">Started at ${fmt(Math.round(i.from))} · now ${i.cur?fmt(Math.round(cur))+(i.cur.est?' (estimated)':''):'—'}</div><p class="small" style="margin:8px 0 0">${line}</p></div>`}return h}
 function sameProg(a,b){return!!a&&!!b&&((a.programId&&a.programId===b.programId)||a.name===b.name)}
 function posOf(c){const days=allDays(c),dn=days.filter(([w,d])=>dayDone(c,w,d)).length,nx=nextDay(c),last=sessionLog([c])[0];return{dn,total:days.length,nx,lbl:nx?c.plan.weeks[nx[0]].label+' · '+c.plan.weeks[nx[0]].days[nx[1]].label:'Finished',last}}
 function togetherHTML(p){
@@ -1195,13 +1309,13 @@ ${sel?`<ul class="log" style="margin-top:6px">${sel.map(r=>`<li><div><b>${esc(r.
 const DOTS={m:[-0.000001093,0.0007391293,-0.1918759221,24.0900756,-307.75076,40,210],f:[-0.0000010706,0.0005158568,-0.1126655495,13.6175032,-57.96288,40,150]};
 function dots(totalKg,bwKg,sex){const[a,b,c,d,e,lo,hi]=DOTS[sex==='f'?'f':'m'],x=Math.min(hi,Math.max(lo,bwKg));return totalKg*500/(a*x**4+b*x**3+c*x**2+d*x+e)}
 const toKg=(v,u)=>u==='kg'?v:v*0.45359237;
-function bwSeries(){const u=S.cycles[0]?.unit||'lb';return{lift:'Bodyweight',unit:u,pts:(S.bw||[]).map(x=>({t:parseDay(x.date),value:x.unit===u?+x.value:Math.round(conv(+x.value,x.unit,u)*10)/10,label:'Bodyweight'})).sort((a,b)=>a.t-b.t)}}
+function bwSeries(){const u=prefUnit();return{lift:'Bodyweight',unit:u,pts:(S.bw||[]).map(x=>({t:parseDay(x.date),value:x.unit===u?+x.value:Math.round(conv(+x.value,x.unit,u)*10)/10,label:'Bodyweight'})).sort((a,b)=>a.t-b.t)}}
 function bigThree(){
   const m=latestMaxes(),find=re=>{const k=Object.keys(m).find(k=>re.test(k));return k?m[k]:null};
   return{squat:find(/^squat$/i),bench:find(/^bench( press)?$/i),dead:find(/^deadlift$/i)};
 }
 function bodyHTML(){
-  const u=S.cycles[0]?.unit||'lb',bw=bwSeries(),last=bw.pts[bw.pts.length-1],b3=bigThree(),miss=[['squat','Squat'],['bench','Bench'],['dead','Deadlift']].filter(([k])=>!b3[k]).map(x=>x[1]);
+  const u=prefUnit(),bw=bwSeries(),last=bw.pts[bw.pts.length-1],b3=bigThree(),miss=[['squat','Squat'],['bench','Bench'],['dead','Deadlift']].filter(([k])=>!b3[k]).map(x=>x[1]);
   const total=miss.length?null:b3.squat+b3.bench+b3.dead,score=total&&last?dots(toKg(total,u),toKg(last.value,u),S.sex):null;
   const i=CH.indexOf(CH.find(s=>s.lift==='Bodyweight'));
   return`<h2 style="margin-top:20px">Bodyweight &amp; DOTS</h2><div class="card">
@@ -1242,7 +1356,7 @@ const figRO=new ResizeObserver(es=>es.forEach(e=>drawFig(e.target)));
 function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===tab));
   {const n=crew.reqs.length+(tab==='crew'?0:newCount());$('#crewtab').textContent=n?`Crew (${n})`:'Crew'}
-  if(tab==='train'&&!S.cycles.length&&mode!=='start'){mode='start';newDraft()}
+  if(tab==='train'&&!S.cycles.length&&mode!=='start'&&mode!=='welcome'){if(!S.welcomed&&!S.programs.length&&!(S.tested||[]).length)mode='welcome';else{mode='start';newDraft()}}
   figRO.disconnect();$('#app').innerHTML=tab==='programs'?programsView():tab==='backup'?backupView():tab==='history'?historyView():tab==='crew'?crewView():trainView();
   document.querySelectorAll('.fig').forEach(f=>figRO.observe(f));
 }
@@ -1275,7 +1389,7 @@ document.addEventListener('click',e=>{
   else if(a==='snooze-backup'){S.backupSnooze=Date.now()+3*864e5;save();render()}
   else if(a==='add-test'){const lift=$('#t-lift').value.trim(),v=parseFloat($('#t-val').value),dt=$('#t-date').value||today();
     if(!lift||!(v>0)){$('#terr').textContent='Enter a lift and a weight.';return}
-    (S.tested=S.tested||[]).push({lift,value:v,unit:S.cycles[0]?.unit||'lb',date:dt});S.tested.sort((x,y)=>x.date<y.date?-1:1);keepOpen.test=true;save();render();toast(`${lift} ${v} saved`)}
+    (S.tested=S.tested||[]).push({lift,value:v,unit:prefUnit(),date:dt});S.tested.sort((x,y)=>x.date<y.date?-1:1);keepOpen.test=true;save();render();toast(`${lift} ${v} saved`)}
   else if(a==='del-test'){snap();S.tested.splice(+t.dataset.i,1);keepOpen.test=true;save();render();toast('Tested max deleted')}
   else if(a==='rep-week'||a==='add-day'){const ta=$('#p-text'),lines=draft.text.replace(/\s+$/,'').split('\n');
     let wi=-1;lines.forEach((l,i)=>{if(/^\s*week\b/i.test(l))wi=i});
@@ -1287,7 +1401,7 @@ document.addEventListener('click',e=>{
   else if(a==='new-cycle'){tab='train';mode='start';newDraft();render();scrollTo(0,0)}
   else if(a==='use-prog'){tab='train';mode='start';newDraft(t.dataset.id);render();scrollTo(0,0)}
   else if(a==='cancel'){mode=null;draft=null;render()}
-  else if(a==='pv-prog'){const p=findProg(t.dataset.id);openPreview({name:p.name,text:p.text,progId:p.id,maxes:latestMaxes()})}
+  else if(a==='pv-prog'){const p=findProg(t.dataset.id);openPreview({name:p.name,text:p.text,progId:p.id,maxes:latestMaxes(),backMode:mode==='quiz'?'quiz':undefined})}
   else if(a==='pv-draft'){const p=findProg(draft.prog)||BUILTIN[0],d=draft;openPreview({name:p.name,text:p.text,progId:p.id,maxes:{...d.maxes},unit:d.unit,inc:+d.inc||5,tm:+d.tm||100,back:'train',keepDraft:d})}
   else if(a==='pv-cycle'){const p=findProg(c.programId);openPreview({name:c.name,text:p?p.text:'',progId:p&&p.id,cycleId:c.id})}
   else if(a==='pv-back'){const k=pv.keepDraft;tab=pv.back||'programs';mode=k?'start':(pv.backMode||null);if(k)draft=k;pv=null;render();scrollTo(0,0)}
@@ -1323,10 +1437,24 @@ document.addEventListener('click',e=>{
     const i=S.programs.findIndex(p=>p.id===draft.id),rec={id:draft.id,name:draft.name.trim(),text:draft.text};
     i>=0?S.programs[i]=rec:S.programs.push(rec);mode=null;draft=null;save();render();
   }
+  else if(a==='quiz-return'){mode='quiz';render();scrollTo(0,0)}
+  else if(a==='quiz'){qz={...QZ_DEF};tab='programs';mode='quiz';render();scrollTo(0,0)}
+  else if(a==='qz-ans'){const k=t.dataset.k;qz[k]=k==='days'?+t.dataset.v:t.dataset.v;render();scrollTo(0,0)}
+  else if(a==='qz-back'){const done=QZ.map(([k])=>k).filter(k=>qz[k]!=null);if(done.length)qz[done[done.length-1]]=null;else mode=null;render();scrollTo(0,0)}
+  else if(a==='qz-restart'){qz={...QZ_DEF};render();scrollTo(0,0)}
+  else if(a==='qz-build'){bld=quizToBuild(qz);bld.fromQuiz=true;mode='build';render();scrollTo(0,0)}
+  else if(a==='w-unit'){wSnap();S.unit=t.dataset.v;save();render()}
+  else if(a==='w-go'){wSnap();const u=S.unit||'lb';if(wDraft.name){S.me=S.me||{};S.me.name=wDraft.name.slice(0,40)}
+    ['Squat','Bench','Deadlift'].forEach(l=>{const v=parseFloat(wDraft[l]);if(v>0)(S.tested=S.tested||[]).push({lift:l,value:v,unit:u,date:today()})});
+    S.welcomed=true;save();const to=t.dataset.to;
+    if(to==='quiz'){qz={...QZ_DEF};tab='programs';mode='quiz'}else if(to==='backup'){tab='backup';mode=null}else{tab='programs';mode=null}
+    history.replaceState(null,'','#'+tab);render();scrollTo(0,0)}
+  else if(a==='lift-open'){liftSel=t.dataset.l;tab='history';mode='lift';render();scrollTo(0,0)}
+  else if(a==='lift-back'){mode=null;render();scrollTo(0,0)}
   else if(a==='build'){bld=bld||JSON.parse(JSON.stringify(BLD_DEF));mode='build';render();scrollTo(0,0)}
   else if(a==='b-set'){const k=t.dataset.k;bld[k]=isNaN(+t.dataset.v)?t.dataset.v:+t.dataset.v;render()}
   else if(a==='b-lift'){const l=t.dataset.v;bld.lifts=bld.lifts.includes(l)?bld.lifts.filter(x=>x!==l):[...bld.lifts,l];render()}
-  else if(a==='b-go'){if(!bld.lifts.length){$('#berr').textContent='Pick at least one lift.';return}const g=genProgram(bld);openPreview({name:g.name,text:g.text,back:'programs',backMode:'build',built:true,maxes:latestMaxes()})}
+  else if(a==='b-go'){if(!bld.lifts.length){$('#berr').textContent='Pick at least one lift.';return}bld.fromQuiz=false;const g=genProgram(bld);openPreview({name:g.name,text:g.text,back:'programs',backMode:'build',built:true,maxes:latestMaxes()})}
   else if(a==='pv-edit'){const t2={id:uid(),name:pv.name,text:pv.text};pv=null;mode='edit';draft=t2;render();scrollTo(0,0)}
   else if(a==='year-open'){mode='year';yearSel=null;render();scrollTo(0,0)}
   else if(a==='year-back'){mode=null;render();scrollTo(0,0)}
@@ -1337,7 +1465,7 @@ document.addEventListener('click',e=>{
       const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);msg(`Saved ${name} to your Downloads.`)}).catch(()=>msg("Couldn't make the image here."))}
   else if(a==='goal-add'){const lift=$('#g-lift').value.trim(),v=parseFloat($('#g-val').value),by=$('#g-by').value;
     if(!lift||!(v>0)){$('#gerr').textContent='Enter a lift and a target.';return}
-    const g={id:uid(),lift,value:v,unit:S.cycles[0]?.unit||'lb',by:by||'',created:Date.now()};g.from=Math.round(goalInfo(g).cur?.v||0);
+    const g={id:uid(),lift,value:v,unit:prefUnit(),by:by||'',created:Date.now()};g.from=Math.round(goalInfo(g).cur?.v||0);
     (S.goals=S.goals||[]).push(g);keepOpen.goal=false;save();render();toast(`Goal set: ${lift} ${fmt(v)} ${g.unit}`)}
   else if(a==='goal-del'){const id=t.dataset.id;if(armed!=='g'+id){arm('g'+id);render();return}armed=null;snap();S.goals=S.goals.filter(g=>g.id!==id);save();render();toast('Goal deleted')}
   else if(a==='csv'){exportCsv()}
@@ -1352,7 +1480,7 @@ document.addEventListener('click',e=>{
   else if(a==='cal-prev'||a==='cal-next'){let[y,m]=calM;m+=a==='cal-next'?1:-1;if(m<0){m=11;y--}if(m>11){m=0;y++}calM=[y,m];calSel=null;render()}
   else if(a==='cal-day'){calSel=calSel===t.dataset.k?null:t.dataset.k;render()}
   else if(a==='bw-add'){const v=parseFloat($('#bw-v').value),dt=$('#bw-d').value||today();if(!(v>0)){$('#bwerr').textContent='Enter your bodyweight.';return}
-    S.bw=(S.bw||[]).filter(x=>x.date!==dt);S.bw.push({date:dt,value:v,unit:S.cycles[0]?.unit||'lb'});S.bw.sort((x,y)=>x.date<y.date?-1:1);save();render();toast('Bodyweight saved')}
+    S.bw=(S.bw||[]).filter(x=>x.date!==dt);S.bw.push({date:dt,value:v,unit:prefUnit()});S.bw.sort((x,y)=>x.date<y.date?-1:1);save();render();toast('Bodyweight saved')}
   else if(a==='bw-del'){snap();S.bw=(S.bw||[]).filter(x=>!(x.date===t.dataset.d&&String(x.value)===t.dataset.v));keepOpen.bwlist=true;save();render();toast('Entry deleted')}
   else if(a==='react'){const u=t.dataset.u,k=t.dataset.c+'|'+t.dataset.k,e=t.dataset.e,mine=crew.mine[u]=crew.mine[u]||{},prev=mine[k];
     if(prev===e)delete mine[k];else mine[k]=e;render();
@@ -1422,6 +1550,8 @@ document.addEventListener('change',e=>{
   else if(t.dataset.dmax!=null){draft.maxes[t.dataset.dmax]=t.value;render()}
   else if(t.dataset.pvmax!=null){const v=parseFloat(t.value);if(v>0)pv.maxes[t.dataset.pvmax]=v;else delete pv.maxes[t.dataset.pvmax];keepOpen.pvw=true;render()}
   else if(t.dataset.pvunit!=null){pv.unit=t.value;pv.inc=t.value==='kg'?2.5:5;render()}
+  else if(t.dataset.wmax!=null){wDraft[t.dataset.wmax]=t.value}
+  else if(t.id==='w-name'){wDraft.name=t.value.trim()}
   else if(t.dataset.bc){bld[t.dataset.bc]=t.checked;render()}
   else if(t.dataset.sex!=null){S.sex=t.value;save();render()}
   else if(t.id==='impf'&&t.files[0]){t.files[0].text().then(x=>{$('#imp').value=x})}
@@ -1671,7 +1801,7 @@ if(location.hash.startsWith('#view=')){const code=location.hash.slice(6);history
 if(location.hash.startsWith('#prog=')){const code=location.hash.slice(6);tab='programs';history.replaceState(null,'','#programs');
   decodeProg(code).then(p=>{mode='import';draft=p;render();scrollTo(0,0)},()=>{render();toast("That program link didn't come through whole. Ask for it to be sent again.")})}
 // Test hook: only when the page is opened with ?test (used by the tests/ folder).
-if(/[?&]test\b/.test(location.search))window.__t={get S(){return S},set S(v){S=v},BUILTIN,parse,weightOf,dots,e1rm,csvText,encodeProg,decodeProg,planStats,goalInfo,repRecords,yearData,genProgram,nextDay,isSkipped,allDays,dayDone,latestMaxes,findProg,restFor,KEY};
+if(/[?&]test\b/.test(location.search))window.__t={get S(){return S},set S(v){S=v},BUILTIN,parse,weightOf,dots,e1rm,csvText,encodeProg,decodeProg,planStats,goalInfo,recommend,quizToBuild,FIT,repRecords,yearData,genProgram,nextDay,isSkipped,allDays,dayDone,latestMaxes,findProg,restFor,KEY};
 render();
 connect();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http')){try{
